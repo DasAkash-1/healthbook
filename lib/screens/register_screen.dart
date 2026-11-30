@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/photo_picker_helper.dart';
 import '../utils/validators.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/auth_layout.dart';
 import '../widgets/medical_history_form.dart';
 import '../widgets/password_strength_meter.dart';
 import 'email_otp_screen.dart';
 import 'login_screen.dart';
 
-// Dark Indigo - White multi-step registration + profile photo + Email OTP
+// Multi-step registration (indigo + white) + profile photo + Email OTP
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -42,6 +42,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   int _step = 0;
   bool _obscure = true;
   bool _loading = false;
+  bool _agreed = true; // visual only for now, see _termsRow
 
   static const _specialties = [
     'General Practice', 'Cardiology', 'Dermatology',
@@ -105,6 +106,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   void _back() => setState(() => _step = _step > 0 ? _step - 1 : 0);
 
+  void _goToLogin() =>
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+
   void _submitMedical() {
     if (_medical.allergies.text.trim().isEmpty) {
       return _toast('Please enter your allergies, or write "None".');
@@ -156,7 +160,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget _field({
     required TextEditingController ctrl,
     required String label,
-    IconData? icon,
     Widget? suffix,
     TextInputType? type,
     bool obscure = false,
@@ -166,117 +169,110 @@ class _RegisterScreenState extends State<RegisterScreen> {
     double gap = 14,
     String? Function(String?)? validator,
   }) =>
-      Padding(
-        padding: EdgeInsets.only(bottom: gap),
-        child: TextFormField(
-          controller: ctrl,
-          keyboardType: type,
-          obscureText: obscure,
-          readOnly: readOnly,
-          onTap: onTap,
-          validator: validator,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
-            prefixIcon: icon != null ? Icon(icon, size: 19) : null,
-            suffixIcon: suffix,
+      AuthField(
+        label: label,
+        controller: ctrl,
+        hint: hint ?? 'Enter your ${label.toLowerCase()}',
+        keyboardType: type,
+        obscure: obscure,
+        readOnly: readOnly,
+        onTap: onTap,
+        suffix: suffix,
+        gap: gap,
+        validator: validator,
+      );
+
+  Widget _progress() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Step ${_step + 1} of $_totalSteps',
+            style: const TextStyle(color: kTextMuted, fontSize: 12.5, fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: (_step + 1) / _totalSteps,
+              minHeight: 5,
+              color: kAuthBrand,
+              backgroundColor: kIndigoSoft,
+            ),
+          ),
+        ],
+      );
+
+  // "I agree to the Terms of Service" row. Visual only: it does not block sign-up
+  // and the link opens nothing yet.
+  Widget _termsRow() => Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: Checkbox(
+                value: _agreed,
+                activeColor: kAuthBrand,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onChanged: (v) => setState(() => _agreed = v ?? false),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Text('I agree to the ', style: TextStyle(color: kTextMuted, fontSize: 13.5)),
+            GestureDetector(
+              onTap: () {
+                // TODO(backend): open the Terms of Service page and record consent.
+              },
+              child: const Text(
+                'Terms of Service',
+                style: TextStyle(color: kAuthBrand, fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    final title = ['Create Account', 'Your Profile', 'Medical History'][_step];
+    final title = ['Create an Account', 'Your Profile', 'Medical History'][_step];
     final sub = [
       'Choose your role and create secure credentials.',
       'Upload a photo and fill in your personal details.',
       'Helps doctors verify allergies safely before prescribing.',
     ][_step];
 
-    return Scaffold(
-      body: Column(
+    return AuthShell(
+      onBack: _step > 0 ? _back : _goToLogin,
+      footer: _step == 0
+          ? Center(
+              child: TextButton(
+                onPressed: _goToLogin,
+                child: const Text('Already have an account? Log in'),
+              ),
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 20, 22),
-            decoration: const BoxDecoration(
-              gradient: AppTheme.indigoHeader,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (_step > 0)
-                      IosCircleButton(
-                        icon: CupertinoIcons.chevron_back,
-                        bgColor: Colors.white.withValues(alpha: 0.14),
-                        borderColor: Colors.white.withValues(alpha: 0.2),
-                        iconColor: Colors.white,
-                        size: 38,
-                        onTap: _back,
-                      )
-                    else
-                      const SizedBox(width: 38, height: 38),
-                    const Spacer(),
-                    StatusPill(
-                      label: 'Step ${_step + 1} of $_totalSteps',
-                      bg: Colors.white.withValues(alpha: 0.16),
-                      fg: Colors.white,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 4),
-                Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5)),
-                const SizedBox(height: 12),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: (_step + 1) / _totalSteps,
-                    minHeight: 5,
-                    color: Colors.white,
-                    backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  ),
-                ),
-              ],
-            ),
+          _progress(),
+          const SizedBox(height: 20),
+          AuthHeading(title),
+          const SizedBox(height: 6),
+          Text(
+            sub,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: kTextMuted, fontSize: 13.5),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_step == 0) _accountStep(),
-                        if (_step == 1) _profileStep(),
-                        if (_step == 2) _medicalStep(),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_step == 0) ...[
-                  const SizedBox(height: 12),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      ),
-                      child: const Text('Already have an account? Log in'),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          const SizedBox(height: 24),
+          if (_step == 0) _accountStep(),
+          if (_step == 1) _profileStep(),
+          if (_step == 2) _medicalStep(),
+          if (_step == 0) ...[
+            const SizedBox(height: 26),
+            const AuthSocialRow(),
+          ],
         ],
       ),
     );
@@ -296,11 +292,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               onSelectionChanged: (s) => setState(() => _role = s.first),
             ),
             const SizedBox(height: 16),
-            _field(ctrl: _emailCtrl, label: 'Email', icon: CupertinoIcons.mail, type: TextInputType.emailAddress, validator: Validators.email),
+            _field(ctrl: _emailCtrl, label: 'Email', type: TextInputType.emailAddress, validator: Validators.email),
             _field(
               ctrl: _passCtrl,
               label: 'Password',
-              icon: CupertinoIcons.lock,
               obscure: _obscure,
               gap: 8,
               suffix: IconButton(
@@ -316,15 +311,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
             _field(
               ctrl: _confirmCtrl,
               label: 'Confirm Password',
-              icon: CupertinoIcons.lock,
+              hint: 'Re-enter your password',
               obscure: _obscure,
               validator: (v) => Validators.confirmPassword(v, _passCtrl.text),
             ),
-            ElevatedButton(
-              onPressed: _next,
-              style: ElevatedButton.styleFrom(backgroundColor: kIndigoDark),
-              child: const Text('Continue'),
-            ),
+            _termsRow(),
+            AuthButton(label: 'Continue', onPressed: _next),
           ],
         ),
       );
@@ -351,13 +343,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            _field(ctrl: _nameCtrl, label: 'Full Name', icon: CupertinoIcons.person, validator: Validators.name),
-            _field(ctrl: _phoneCtrl, label: 'Phone Number', icon: CupertinoIcons.phone, type: TextInputType.phone, validator: Validators.phone),
+            _field(ctrl: _nameCtrl, label: 'Full Name', validator: Validators.name),
+            _field(ctrl: _phoneCtrl, label: 'Phone Number', type: TextInputType.phone, validator: Validators.phone),
             _field(
               ctrl: _dobCtrl,
               label: 'Date of Birth',
               hint: 'DD/MM/YYYY',
-              icon: CupertinoIcons.calendar,
+              suffix: const Icon(CupertinoIcons.calendar, size: 19),
               readOnly: true,
               onTap: _pickDate,
               validator: (_) => Validators.dateOfBirth(_dob),
@@ -365,27 +357,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
             if (_role == UserRole.doctor) ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: DropdownButtonFormField<String>(
-                  initialValue: _specialty,
-                  decoration: const InputDecoration(
-                    labelText: 'Specialty',
-                    prefixIcon: Icon(CupertinoIcons.star_circle, size: 19),
-                  ),
-                  items: [for (final s in _specialties) DropdownMenuItem(value: s, child: Text(s))],
-                  onChanged: (v) => setState(() => _specialty = v),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const AuthLabel('Specialty'),
+                    DropdownButtonFormField<String>(
+                      initialValue: _specialty,
+                      hint: const Text('Choose your specialty'),
+                      decoration: const InputDecoration(),
+                      items: [for (final s in _specialties) DropdownMenuItem(value: s, child: Text(s))],
+                      onChanged: (v) => setState(() => _specialty = v),
+                    ),
+                  ],
                 ),
               ),
               _field(
                 ctrl: _licenseCtrl,
                 label: 'Medical License Number',
-                icon: CupertinoIcons.rosette,
                 validator: (v) => (v == null || v.trim().isEmpty) ? 'License number is required' : null,
               ),
             ],
-            ElevatedButton(
-              onPressed: _loading ? null : _next,
-              style: ElevatedButton.styleFrom(backgroundColor: kIndigoDark),
-              child: Text(_isPatient ? 'Continue' : 'Verify Email & Create Account'),
+            AuthButton(
+              label: _isPatient ? 'Continue' : 'Verify Email & Create Account',
+              onPressed: _next,
+              loading: _loading,
             ),
           ],
         ),
@@ -395,16 +390,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MedicalHistoryFields(controllers: _medical),
-          ElevatedButton(
-            onPressed: _loading ? null : _submitMedical,
-            style: ElevatedButton.styleFrom(backgroundColor: kIndigoDark),
-            child: _loading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                  )
-                : const Text('Verify Email & Create Account'),
+          AuthButton(
+            label: 'Verify Email & Create Account',
+            onPressed: _submitMedical,
+            loading: _loading,
           ),
         ],
       );
