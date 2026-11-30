@@ -3,21 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// Launch screen shown before the intro screen: a plain white page with the
-// caduceus emblem and the "Healthbook" title fading in, and five dots that
-// pulse one after another along the bottom.
-//
-// It moves on to [nextScreen] only when both of these are true:
-//   1. [minimumDisplayTime] has passed, so the animation always gets to play.
-//   2. [loadTask] (if given) has finished, or [maximumWaitTime] has run out,
-//      so a slow or failing task can never leave the user stuck on this screen.
+import 'utils/app_colors.dart';
+
+// app open korle ei splash screen ta age dekhabe, image load hole nextScreen e jabe
 class SplashScreen extends StatefulWidget {
   final Widget nextScreen;
   final Duration minimumDisplayTime;
   final Duration maximumWaitTime;
-
-  // Work to finish while the splash is showing, such as loading images.
-  // It gets the splash's BuildContext (needed for precacheImage).
   final Future<void> Function(BuildContext context)? loadTask;
 
   const SplashScreen({
@@ -34,8 +26,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  // One controller runs the whole entrance: logo first, then the title, then the dots.
-  late final AnimationController _entranceController;
+  late final AnimationController _ctrl;
   late final Animation<double> _logoFade;
   late final Animation<double> _logoScale;
   late final Animation<double> _titleFade;
@@ -44,143 +35,112 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-
-    // Allow drawing behind status/navigation bars for a full-bleed splash canvas.
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-    _entranceController = AnimationController(
+    _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1400),
     );
-
-    _logoFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
+    _logoFade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.55, curve: Curves.easeOut));
+    _logoScale = Tween(begin: 0.85, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack)),
     );
+    _titleFade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.35, 0.85, curve: Curves.easeOut));
+    _dotsFade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.6, 1.0, curve: Curves.easeOut));
 
-    _logoScale = Tween<double>(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack),
-      ),
-    );
-
-    _titleFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.35, 0.85, curve: Curves.easeOut),
-    );
-
-    _dotsFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.6, 1.0, curve: Curves.easeOut),
-    );
-
-    _entranceController.forward();
-
-    // Start the loading check after the first frame, because loading images
-    // needs a fully built BuildContext.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _waitForAppToLoad());
+    _ctrl.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _waitAndProceed());
   }
 
   @override
   void dispose() {
-    _entranceController.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
-  // Waits for the minimum display time AND the loading task, then moves on.
-  Future<void> _waitForAppToLoad() async {
+  Future<void> _waitAndProceed() async {
+    if (!mounted) return;
+    final minTime = Future<void>.delayed(widget.minimumDisplayTime);
+    final loading = _runLoadTask().timeout(widget.maximumWaitTime, onTimeout: () {});
+    await Future.wait([minTime, loading]);
     if (!mounted) return;
 
-    final minimumTime = Future<void>.delayed(widget.minimumDisplayTime);
-    final loading = _runLoadTask().timeout(
-      widget.maximumWaitTime,
-      onTimeout: () {},
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (_, _, _) => widget.nextScreen,
+        transitionDuration: const Duration(milliseconds: 500),
+        transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+      ),
     );
-
-    await Future.wait([minimumTime, loading]);
-    if (!mounted) return;
-    _goToNextScreen();
   }
 
   Future<void> _runLoadTask() async {
-    final task = widget.loadTask;
-    if (task == null) return;
     try {
-      await task(context);
-    } catch (_) {
-      // A failed preload must never stop the app from starting.
-    }
-  }
-
-  void _goToNextScreen() {
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => widget.nextScreen,
-        transitionDuration: const Duration(milliseconds: 600),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: animation,
-            child: child,
-          );
-        },
-      ),
-    );
+      await widget.loadTask?.call(context);
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: kCanvas,
       body: Stack(
         children: [
-          // Centered emblem and brand title.
           Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Caduceus emblem: fades in while growing slightly.
                 FadeTransition(
                   opacity: _logoFade,
                   child: ScaleTransition(
                     scale: _logoScale,
-                    child: Image.asset(
-                      'assets/caduceus.png',
-                      height: 160,
-                      filterQuality: FilterQuality.high,
+                    child: Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: kCard,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: kBorder, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: kPrimaryBlue.withValues(alpha: 0.12),
+                            blurRadius: 28,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Image.asset('assets/caduceus.png', height: 112),
                     ),
                   ),
                 ),
-
-                const SizedBox(height: 30),
-
-                // Brand title, fading in a moment after the emblem.
+                const SizedBox(height: 26),
                 FadeTransition(
                   opacity: _titleFade,
                   child: const Text(
                     'Healthbook',
                     style: TextStyle(
-                      fontFamily: 'Georgia',
-                      fontSize: 48,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 38,
+                      fontWeight: FontWeight.w900,
                       letterSpacing: -1.0,
-                      color: Color(0xFF102A66),
+                      color: kTextDark,
                     ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                FadeTransition(
+                  opacity: _titleFade,
+                  child: const Text(
+                    'Smart Care & Appointments',
+                    style: TextStyle(fontSize: 14, color: kTextSub, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
             ),
           ),
-
-          // Five loading dots along the bottom edge.
           Positioned(
-            bottom: 60,
+            bottom: 58,
             left: 0,
             right: 0,
-            child: FadeTransition(
-              opacity: _dotsFade,
-              child: const _PulsingDots(),
-            ),
+            child: FadeTransition(opacity: _dotsFade, child: const _PulsingDots()),
           ),
         ],
       ),
@@ -188,7 +148,7 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// Row of dots that pulse in turn, so a wave travels from left to right.
+// niche 5 ta blue dot wave kore pulse kore
 class _PulsingDots extends StatefulWidget {
   const _PulsingDots();
 
@@ -198,72 +158,40 @@ class _PulsingDots extends StatefulWidget {
 
 class _PulsingDotsState extends State<_PulsingDots>
     with SingleTickerProviderStateMixin {
-  static const int _dotCount = 5;
-  static const double _dotSize = 10;
-  static const double _dotGap = 12;
-  static const Color _dotColor = Color(0xFF6688C9);
-
-  // Tweak the look here. Set _minScale and _maxScale both to 1.0 for a
-  // fade-only version where the dots do not grow or shrink.
-  static const double _minScale = 0.6;
-  static const double _maxScale = 1.15;
-  static const double _minOpacity = 0.35;
-
-  static const Duration _cycleLength = Duration(milliseconds: 1400);
-  static const double _stagger = 0.1; // delay between neighbours, as a share of a cycle
-  static const double _activePart = 0.6; // share of a cycle each dot spends pulsing
-
-  late final AnimationController _controller;
+  late final AnimationController _c;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: _cycleLength)
-      ..repeat();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..repeat();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _c.dispose();
     super.dispose();
-  }
-
-  Widget _buildDot(int index) {
-    // Each dot is a little behind the one on its left.
-    final t = (_controller.value - index * _stagger) % 1.0;
-    final wave = t < _activePart ? math.sin(math.pi * t / _activePart) : 0.0;
-
-    final scale = _minScale + (_maxScale - _minScale) * wave;
-    final opacity = _minOpacity + (1 - _minOpacity) * wave;
-
-    return Transform.scale(
-      scale: scale,
-      child: Container(
-        width: _dotSize,
-        height: _dotSize,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: _dotColor.withValues(alpha: opacity),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (int i = 0; i < _dotCount; i++) ...[
-              if (i > 0) const SizedBox(width: _dotGap),
-              _buildDot(i),
-            ],
-          ],
-        );
-      },
+      animation: _c,
+      builder: (_, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(5, (i) {
+          final t = (_c.value - i * 0.1) % 1.0;
+          final w = t < 0.6 ? math.sin(math.pi * t / 0.6) : 0.0;
+          return Container(
+            margin: const EdgeInsets.symmetric(horizontal: 5),
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: kPrimaryBlue.withValues(alpha: 0.3 + 0.7 * w),
+            ),
+          );
+        }),
+      ),
     );
   }
 }

@@ -1,15 +1,18 @@
-// Patient appointments screen showing booking status, doctor notes/reasons,
-// and cancellation controls (requiring a reason once approved).
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
+import '../services/payment_service.dart';
+import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/reason_dialog.dart';
 import 'doctor_directory_screen.dart';
-import '../utils/app_colors.dart';
+import 'payment_history_screen.dart';
 
+// patient er Black-Blue-White appointments screen (Obsidian upcoming + crisp white past)
 class MyAppointmentsScreen extends StatefulWidget {
   const MyAppointmentsScreen({super.key});
 
@@ -18,113 +21,142 @@ class MyAppointmentsScreen extends StatefulWidget {
 }
 
 class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
-  // Prompts for a cancellation reason if already approved, or a simple confirmation if pending.
-  Future<void> _confirmCancel(Appointment a) async {
+  Future<void> _cancel(Appointment a) async {
     final user = authService.currentUser;
     if (user == null) return;
 
     var reason = '';
     if (a.status == AppointmentStatus.approved) {
-      // The doctor already approved this visit, so the doctor needs to know why.
       final picked = await askForReason(
         context,
         title: 'Cancel this appointment?',
-        message: 'This appointment is approved. Please tell the doctor why you are cancelling.',
+        message: a.isPaid
+            ? 'Tell the doctor why you are cancelling. Your fee will be refunded automatically.'
+            : 'This appointment is approved. Please tell the doctor why you are cancelling.',
         options: kPatientCancelReasons,
         confirmLabel: 'Cancel appointment',
       );
       if (picked == null || !mounted) return;
       reason = picked;
     } else {
-      final confirmed = await showDialog<bool>(
+      final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Cancel this request?'),
-          content: const Text('The slot will be released for other patients.'),
+          content: Text(a.isPaid
+              ? 'The slot will be released and your payment will be refunded.'
+              : 'The slot will be released for other patients.'),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Keep'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Cancel request', style: TextStyle(color: kTextDanger)),
+              child: const Text('Cancel', style: TextStyle(color: kTextDanger)),
             ),
           ],
         ),
       );
-      if (confirmed != true || !mounted) return;
+      if (ok != true || !mounted) return;
     }
 
     try {
       clinicStore.cancelAppointment(a.id, user.id, reason: reason);
+      if (a.isPaid) {
+        await paymentService.refundForAppointment(
+          a.id,
+          reason: reason.isEmpty ? 'Cancelled by patient' : reason,
+        );
+        a.paymentStatus = 'refunded';
+      }
+      if (!mounted) return;
       setState(() {});
+      if (a.isRefunded) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Appointment cancelled & payment refunded.')),
+        );
+      }
     } on BookingException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final user = authService.currentUser;
-    final appointments = user == null
-        ? <Appointment>[]
-        : clinicStore.appointmentsForPatient(user.id);
+    final all = user == null ? <Appointment>[] : clinicStore.appointmentsForPatient(user.id);
+    final now = DateTime.now();
+    final upcoming = all.where((a) => a.isUpcomingAt(now)).toList();
+    final past = all.where((a) => !a.isUpcomingAt(now)).toList();
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         title: const Text('Appointments'),
-      ),
-      body: appointments.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'No appointments yet. Find a doctor and request a time that suits you.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const DoctorDirectoryScreen()),
-                      ).then((_) {
-                        if (mounted) setState(() {});
-                      }),
-                      child: const Text('Find a doctor'),
-                    ),
-                  ],
+        actions: [
+          if (user != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: IosCircleButton(
+                icon: CupertinoIcons.creditcard,
+                size: 38,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PaymentHistoryScreen(userId: user.id, isDoctor: false),
+                  ),
                 ),
               ),
+            ),
+        ],
+      ),
+      body: all.isEmpty
+          ? EmptyStateBox(
+              icon: CupertinoIcons.calendar,
+              title: 'No appointments yet',
+              subtitle: 'Find a verified specialist and pick a 20-minute slot.',
+              actionLabel: 'Find a Doctor',
+              onAction: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const DoctorDirectoryScreen()),
+              ).then((_) {
+                if (mounted) setState(() {});
+              }),
             )
-          : ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: appointments.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _buildCard(appointments[i]),
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+              children: [
+                if (upcoming.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      const Text('Upcoming', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 8),
+                      StatusPill(label: '${upcoming.length}', bg: kPrimaryBlueSoft, fg: kPrimaryBlue),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  for (final a in upcoming) _upcomingCard(a),
+                  const SizedBox(height: 14),
+                ],
+                if (past.isNotEmpty) ...[
+                  const Text('Past & Others', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  for (final a in past) _pastCard(a),
+                ],
+              ],
             ),
     );
   }
 
-  // Renders an individual appointment card with status chip, notes/reasons, and cancel action.
-  Widget _buildCard(Appointment a) {
-    final doctor = clinicStore.doctorById(a.doctorId);
-    // Pending and approved visits can be cancelled until they start.
+  Widget _upcomingCard(Appointment a) {
+    final doc = clinicStore.doctorById(a.doctorId);
     final canCancel = a.isActive && a.start.isAfter(DateTime.now());
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F7FB),
-        borderRadius: BorderRadius.circular(16),
+        color: kInkBlack,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,56 +165,74 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  doctor?.name ?? 'Doctor',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  doc?.chamberAddress.isNotEmpty == true ? doc!.chamberAddress : 'Scheduled Visit',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
                 ),
               ),
-              _StatusChip(status: a.status),
+              _statusPill(a.status, onDark: true),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            '${formatDay(a.start)} • ${formatSlot(a.start)}',
-            style: TextStyle(color: Colors.grey[800]),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(formatDay(a.start),
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+              const Spacer(),
+              Text('${two(a.start.hour)}:${two(a.start.minute)}',
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+            ],
           ),
-          if (a.visitType.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Visit type: ${a.visitType}', style: TextStyle(color: Colors.grey[700])),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(doc?.name ?? 'Doctor',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text(
+                      '${doc?.specialty ?? ''}${a.visitType.isNotEmpty ? ' • ${a.visitType}' : ''}',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.68), fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              if (a.isPaid)
+                StatusPill(
+                  label: 'Paid ${formatBdt(a.consultationFee)}',
+                  bg: kPrimaryBlue,
+                  fg: Colors.white,
+                ),
+            ],
+          ),
+          if (a.transactionId.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text('Txn: ${a.transactionId} (${a.paymentMethod})',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12)),
           ],
-          if (a.note.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Note: ${a.note}', style: TextStyle(color: Colors.grey[700])),
-          ],
-          if (a.status == AppointmentStatus.approved && a.approvalNote.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Note from the doctor: ${a.approvalNote}',
-              style: const TextStyle(color: kTextMuted),
-            ),
-          ],
-          if (a.status == AppointmentStatus.rejected && a.reason.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Reason from the doctor: ${a.reason}',
-              style: TextStyle(color: Colors.red[800]),
-            ),
-          ],
-          if (a.status == AppointmentStatus.cancelled && a.reason.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Your reason: ${a.reason}', style: TextStyle(color: Colors.grey[700])),
+          if (a.approvalNote.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Doctor note: ${a.approvalNote}',
+                style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 12.5)),
           ],
           if (canCancel) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _confirmCancel(a),
-                child: Text(
-                  a.status == AppointmentStatus.approved
-                      ? 'Cancel appointment'
-                      : 'Cancel request',
-                  style: const TextStyle(color: kTextDanger),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => _cancel(a),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  foregroundColor: Colors.white,
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                  minimumSize: const Size(0, 42),
                 ),
+                child: Text(a.status == AppointmentStatus.approved ? 'Cancel Appointment' : 'Cancel Request'),
               ),
             ),
           ],
@@ -190,46 +240,70 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
       ),
     );
   }
-}
 
-// Badge showing whether an appointment is pending, approved, rejected, or cancelled.
-class _StatusChip extends StatelessWidget {
-  final AppointmentStatus status;
-
-  const _StatusChip({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final label = switch (status) {
-      AppointmentStatus.pending => 'Pending',
-      AppointmentStatus.approved => 'Approved',
-      AppointmentStatus.rejected => 'Rejected',
-      AppointmentStatus.cancelled => 'Cancelled',
-    };
-    final color = switch (status) {
-      AppointmentStatus.pending => Colors.orange,
-      AppointmentStatus.approved => Colors.green,
-      AppointmentStatus.rejected => Colors.red,
-      AppointmentStatus.cancelled => Colors.grey,
-    };
-    // Darker shades for the text, so it stays readable on the light tint.
-    final textColor = switch (status) {
-      AppointmentStatus.pending => kTextWarning,
-      AppointmentStatus.approved => kTextSuccess,
-      AppointmentStatus.rejected => kTextDanger,
-      AppointmentStatus.cancelled => kTextMuted,
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: textColor, fontWeight: FontWeight.w600, fontSize: 13),
+  Widget _pastCard(Appointment a) {
+    final doc = clinicStore.doctorById(a.doctorId);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 22),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(doc?.name ?? 'Doctor', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text(
+                          '${doc?.specialty ?? ''} — ${formatDay(a.start)} • ${two(a.start.hour)}:${two(a.start.minute)}',
+                          style: const TextStyle(fontSize: 12.5, color: kTextSub),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (a.consultationFee > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                      decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(14)),
+                      child: Text(
+                        formatBdt(a.consultationFee),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                children: [
+                  _statusPill(a.status),
+                  if (a.isRefunded) const StatusPill(label: 'Refunded', bg: kOrangeSoft, fg: kOrange),
+                ],
+              ),
+              if (a.reason.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text('Reason: ${a.reason}', style: const TextStyle(fontSize: 12.5, color: kTextSub)),
+              ],
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  Widget _statusPill(AppointmentStatus s, {bool onDark = false}) {
+    final (label, bg, fg) = switch (s) {
+      AppointmentStatus.pending => ('Pending', onDark ? Colors.white.withValues(alpha: 0.14) : kOrangeSoft, onDark ? Colors.white : kOrange),
+      AppointmentStatus.approved => ('Approved', kBgSuccess, kTextSuccess),
+      AppointmentStatus.rejected => ('Rejected', kBgDanger, kTextDanger),
+      AppointmentStatus.cancelled => ('Cancelled', kCanvas, kTextMuted),
+    };
+    return StatusPill(label: label, bg: bg, fg: fg);
   }
 }

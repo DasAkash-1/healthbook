@@ -1,16 +1,17 @@
-// Screen displaying doctor-recommended diagnostic tests and allowing patients
-// to upload or view test result files (PDFs or images).
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
 import '../services/prescription_store.dart';
-import '../utils/formatters.dart';
 import '../utils/app_colors.dart';
+import '../utils/formatters.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/open_file_helper.dart';
 
+// Orange - White diagnostic test results & upload screen
 class TestResultsScreen extends StatefulWidget {
   final String patientId;
   final bool isDoctor;
@@ -28,61 +29,34 @@ class TestResultsScreen extends StatefulWidget {
 class _TestResultsScreenState extends State<TestResultsScreen> {
   String get _viewerId => authService.currentUser?.id ?? '';
 
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
+  void _toast(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  // Lets the patient pick a PDF or image result file and attach it to [test].
   Future<void> _uploadResult(RecommendedTest test) async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final res = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'jpg', 'png', 'jpeg'],
       );
-
-      // The person closed the picker without choosing a file.
-      if (!mounted || result == null) return;
-
-      final file = result.files.single;
-      final path = file.path;
-      if (path == null) {
-        _showError(
-          'This file is not stored on your phone. Save it to your phone first, then choose it again.',
-        );
-        return;
-      }
+      if (!mounted || res == null) return;
+      final file = res.files.single;
+      if (file.path == null) return _toast('Save this file to your device first.');
 
       prescriptionStore.uploadTestResult(
         patientId: widget.patientId,
         testId: test.id,
         fileName: file.name,
-        filePath: path,
+        filePath: file.path!,
       );
-      _refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Test result uploaded successfully.')),
-      );
-    } on PlatformException catch (e) {
-      debugPrint('File picker problem: $e');
-      if (!mounted) return;
-      _showError(
-        'The file picker could not open. Check that Healthbook is allowed to use files on this phone, then try again.',
-      );
+      setState(() {});
+      _toast('Test result uploaded successfully.');
+    } on PlatformException {
+      if (mounted) _toast('Could not open file picker.');
     } on PrescriptionException catch (e) {
-      if (!mounted) return;
-      _showError(e.message);
-    } catch (e) {
-      debugPrint('Upload failed: $e');
-      if (!mounted) return;
-      _showError('Something went wrong while uploading the file. Please try again.');
+      if (mounted) _toast(e.message);
     }
   }
 
-  // Opens an uploaded result file in-app (for images) or via the OS handler (for PDFs).
   void _viewResult(RecommendedTest test) {
     openUploadedFile(
       context,
@@ -96,121 +70,132 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final viewerId = _viewerId;
-    final canView = prescriptionStore.canView(widget.patientId, viewerId);
-    final isPatient = viewerId == widget.patientId;
+    final canView = prescriptionStore.canView(widget.patientId, _viewerId);
+    final isPatient = _viewerId == widget.patientId;
     final tests = prescriptionStore.recommendedTestsFor(widget.patientId);
+    final uploadedCount = tests.where((t) => t.status == 'Result Uploaded').length;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Test Results & Recommendations'),
-      ),
+      backgroundColor: kWarmCanvas,
+      appBar: AppBar(title: const Text('Test Results')),
       body: !canView
-          ? const Center(child: Text('You do not have access to these test results.'))
+          ? const EmptyStateBox(
+              icon: CupertinoIcons.lock_fill,
+              title: 'Access restricted',
+              subtitle: 'You do not have permission to view these test results.',
+              accentColor: kOrange,
+            )
           : tests.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      isPatient
-                          ? 'No medical tests recommended yet. Tests your doctor recommends will appear here.'
-                          : 'No medical tests recommended for this patient.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+              ? EmptyStateBox(
+                  icon: CupertinoIcons.lab_flask_solid,
+                  title: 'No tests recommended yet',
+                  subtitle: isPatient
+                      ? 'Diagnostic tests recommended by your doctor will appear here.'
+                      : 'No tests recommended for this patient yet.',
+                  accentColor: kOrange,
                 )
-              : ListView.builder(
+              : ListView(
                   padding: const EdgeInsets.all(20),
-                  itemCount: tests.length,
-                  itemBuilder: (context, index) {
-                    final test = tests[index];
-                    final isUploaded = test.status == 'Result Uploaded';
-
-                    return Container(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(18),
                       margin: const EdgeInsets.only(bottom: 16),
-                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF4F7FB),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.grey.shade200),
+                        color: kOrange,
+                        borderRadius: BorderRadius.circular(22),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  test.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: Color(0xFF0D1B2A),
-                                  ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Diagnostic Summary',
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$uploadedCount of ${tests.length} Uploaded',
+                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
                                 ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: isUploaded ? Colors.green.shade50 : Colors.orange.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isUploaded ? Colors.green.shade200 : Colors.orange.shade200,
-                                  ),
-                                ),
-                                child: Text(
-                                  test.status,
-                                  style: TextStyle(
-                                    color: isUploaded ? kTextSuccess : kTextWarning,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Recommended by ${test.recommendingDoctorName.isEmpty ? 'Doctor' : test.recommendingDoctorName} • ${formatDateTime(test.recommendedAt)}',
-                            style: TextStyle(color: Colors.grey[700], fontSize: 14),
-                          ),
-                          if (test.instructions.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text('Instructions: ${test.instructions}', style: const TextStyle(color: kTextMuted, fontSize: 14)),
-                          ],
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              if (isUploaded)
-                                TextButton.icon(
-                                  onPressed: () => _viewResult(test),
-                                  icon: const Icon(Icons.visibility_outlined, size: 18),
-                                  label: Text(test.uploadedFileName ?? 'View Result'),
-                                )
-                              else
-                                const Text('No result uploaded yet', style: TextStyle(color: kTextMuted, fontSize: 14)),
-                              if (isPatient)
-                                ElevatedButton.icon(
-                                  onPressed: () => _uploadResult(test),
-                                  icon: const Icon(Icons.upload_file, size: 18),
-                                  label: Text(isUploaded ? 'Replace Result' : 'Upload Result'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF102A66),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          const Icon(CupertinoIcons.lab_flask_solid, color: Colors.white, size: 32),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                    for (final test in tests) _testCard(test, isPatient),
+                  ],
                 ),
+    );
+  }
+
+  Widget _testCard(RecommendedTest test, bool isPatient) {
+    final uploaded = test.status == 'Result Uploaded';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(test.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                  ),
+                  StatusPill(
+                    label: test.status,
+                    bg: uploaded ? kBgSuccess : kOrangeSoft,
+                    fg: uploaded ? kTextSuccess : kOrange,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                'By ${test.recommendingDoctorName.isEmpty ? 'Doctor' : test.recommendingDoctorName} • ${formatDateTime(test.recommendedAt)}',
+                style: const TextStyle(color: kTextSub, fontSize: 13),
+              ),
+              if (test.instructions.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text('Note: ${test.instructions}', style: const TextStyle(color: kTextMuted, fontSize: 13)),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (uploaded)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _viewResult(test),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
+                        icon: const Icon(CupertinoIcons.eye, size: 17),
+                        label: Text(test.uploadedFileName ?? 'View File', overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                  else
+                    const Expanded(
+                      child: Text('Awaiting upload', style: TextStyle(color: kTextMuted, fontSize: 13)),
+                    ),
+                  if (isPatient) ...[
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      onPressed: () => _uploadResult(test),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kOrange,
+                        minimumSize: const Size(0, 42),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      icon: const Icon(CupertinoIcons.cloud_upload, size: 17),
+                      label: Text(uploaded ? 'Replace' : 'Upload'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

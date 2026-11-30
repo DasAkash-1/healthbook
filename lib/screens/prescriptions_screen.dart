@@ -1,4 +1,5 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,7 +7,10 @@ import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
 import '../services/prescription_store.dart';
 import '../services/reminder_schedule_store.dart';
+import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_ui.dart';
+import '../widgets/open_file_helper.dart';
 import 'checkup_reports_screen.dart';
 import 'create_prescription_screen.dart';
 import 'doctor_access_screen.dart';
@@ -14,14 +18,8 @@ import 'medical_history_screen.dart';
 import 'medication_form_screen.dart';
 import 'prescription_history_screen.dart';
 import 'test_results_screen.dart';
-import '../utils/app_colors.dart';
-import '../widgets/open_file_helper.dart';
 
-// Shared screen for viewing a patient's prescriptions, medications, and records.
-// - A patient views their own medications, logs doses (Taken/Missed), uploads external PDFs,
-//   customizes daily reminder hours, and manages doctor access.
-// - A verified doctor with access can create prescriptions, edit/remove medications,
-//   and inspect medical history, test results, version history, and checkup reports.
+// Orange - White prescriptions, dose tracking & external PDF uploads
 class PrescriptionsScreen extends StatefulWidget {
   final String patientId;
   final bool isDoctor;
@@ -43,235 +41,134 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
     if (mounted) setState(() {});
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _toast(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  // Formats an hour integer like 9 -> "09:00" or 21 -> "21:00".
-  String _formatHour(int hour) {
-    final hh = hour.toString().padLeft(2, '0');
-    return '$hh:00';
-  }
+  String _fmtHr(int h) => '${h.toString().padLeft(2, '0')}:00';
 
-  // Opens a dialog allowing the patient to customize reminder hours per daily frequency.
-  Future<void> _openReminderTimesDialog() async {
-    int selectedFreq = 2;
-    List<int> draftHours = List<int>.from(reminderScheduleStore.hoursFor(selectedFreq));
+  Future<void> _openReminderDialog() async {
+    int freq = 2;
+    List<int> draft = List<int>.from(reminderScheduleStore.hoursFor(freq));
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          void selectFreq(int f) {
-            selectedFreq = f;
-            draftHours = List<int>.from(reminderScheduleStore.hoursFor(f));
-            setDialogState(() {});
-          }
-
-          Future<void> pickSlot(int slotIndex) async {
-            final initialHour = draftHours[slotIndex];
-            final picked = await showTimePicker(
-              context: ctx,
-              initialTime: TimeOfDay(hour: initialHour, minute: 0),
-              helpText: 'Pick reminder hour (snap to hour)',
-            );
-            if (picked != null) {
-              draftHours[slotIndex] = picked.hour;
-              setDialogState(() {});
-            }
-          }
-
-          return AlertDialog(
-            title: const Text('Medicine Reminder Times'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Choose daily reminder hours by how often a medicine is taken:',
-                    style: TextStyle(fontSize: 13, color: kTextMuted),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (int f = 1; f <= 4; f++)
-                        ChoiceChip(
-                          label: Text('${f}x/day'),
-                          selected: selectedFreq == f,
-                          onSelected: (_) => selectFreq(f),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  for (int i = 0; i < draftHours.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: OutlinedButton.icon(
-                        onPressed: () => pickSlot(i),
-                        icon: const Icon(Icons.alarm, size: 18),
-                        label: Text('Dose ${i + 1}: ${_formatHour(draftHours[i])}'),
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Reminder Schedule'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (int f = 1; f <= 4; f++)
+                      ChoiceChip(
+                        selectedColor: kOrange,
+                        label: Text('${f}x/day', style: TextStyle(color: freq == f ? Colors.white : kTextDark)),
+                        selected: freq == f,
+                        onSelected: (_) {
+                          freq = f;
+                          draft = List<int>.from(reminderScheduleStore.hoursFor(f));
+                          setD(() {});
+                        },
                       ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                for (int i = 0; i < draft.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                          context: ctx,
+                          initialTime: TimeOfDay(hour: draft[i], minute: 0),
+                        );
+                        if (picked != null) {
+                          draft[i] = picked.hour;
+                          setD(() {});
+                        }
+                      },
+                      icon: const Icon(CupertinoIcons.alarm, size: 17),
+                      label: Text('Dose ${i + 1}: ${_fmtHr(draft[i])}'),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  reminderScheduleStore.resetToDefault(timesPerDay: selectedFreq);
-                  draftHours = List<int>.from(reminderScheduleStore.hoursFor(selectedFreq));
-                  setDialogState(() {});
-                },
-                child: const Text('Reset'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  try {
-                    reminderScheduleStore.setHoursFor(selectedFreq, draftHours);
-                    Navigator.pop(ctx);
-                    _refresh();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Updated ${selectedFreq}x/day reminder schedule.'),
-                      ),
-                    );
-                  } on ReminderScheduleException catch (e) {
-                    _showError(e.message);
-                  }
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          );
-        },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                reminderScheduleStore.resetToDefault(timesPerDay: freq);
+                draft = List<int>.from(reminderScheduleStore.hoursFor(freq));
+                setD(() {});
+              },
+              child: const Text('Reset'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+              onPressed: () {
+                try {
+                  reminderScheduleStore.setHoursFor(freq, draft);
+                  Navigator.pop(ctx);
+                  _refresh();
+                  _toast('Updated ${freq}x/day reminder schedule.');
+                } on ReminderScheduleException catch (e) {
+                  _toast(e.message);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // Records whether the patient took or missed a dose and updates remaining doses.
-  void _logDose(Medication m, {required bool taken}) {
+  Future<void> _uploadExternal() async {
     try {
-      prescriptionStore.logDose(
-        patientId: widget.patientId,
-        medicationId: m.id,
-        taken: taken,
-      );
-      _refresh();
-    } on PrescriptionException catch (e) {
-      _showError(e.message);
-    }
-  }
-
-  // Lets a patient pick a PDF prescription from an outside clinic and attach it.
-  Future<void> _uploadExternalPrescription() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
+      final res = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf'],
       );
-
-      // The person closed the picker without choosing a file.
-      if (!mounted || result == null) return;
-
-      final file = result.files.single;
-      final path = file.path;
-      if (path == null) {
-        _showError(
-          'This file is not stored on your phone. Save it to your phone first, then choose it again.',
-        );
-        return;
-      }
+      if (!mounted || res == null) return;
+      final file = res.files.single;
+      if (file.path == null) return _toast('Save this PDF to your phone first.');
 
       prescriptionStore.uploadExternalPrescription(
         patientId: widget.patientId,
         fileName: file.name,
-        filePath: path,
+        filePath: file.path!,
       );
       _refresh();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('External prescription uploaded successfully.')),
-      );
-    } on PlatformException catch (e) {
-      debugPrint('File picker problem: $e');
-      if (!mounted) return;
-      _showError(
-        'The file picker could not open. Check that Healthbook is allowed to use files on this phone, then try again.',
-      );
+      _toast('External prescription uploaded.');
+    } on PlatformException {
+      if (mounted) _toast('Could not open file picker.');
     } on PrescriptionException catch (e) {
-      if (!mounted) return;
-      _showError(e.message);
-    } catch (e) {
-      debugPrint('Upload failed: $e');
-      if (!mounted) return;
-      _showError('Something went wrong while uploading the file. Please try again.');
+      if (mounted) _toast(e.message);
     }
   }
 
-  void _removeExternal(PrescriptionRecord record) {
-    prescriptionStore.removeExternalPrescription(
-      patientId: widget.patientId,
-      recordId: record.id,
-    );
-    _refresh();
+  void _logDose(Medication m, bool taken) {
+    try {
+      prescriptionStore.logDose(patientId: widget.patientId, medicationId: m.id, taken: taken);
+      _refresh();
+    } on PrescriptionException catch (e) {
+      _toast(e.message);
+    }
   }
 
-  void _viewExternal(PrescriptionRecord record) {
-    openUploadedFile(
-      context,
-      title: record.externalFileName ?? 'Prescription PDF',
-      path: record.externalFilePath ?? '',
-      subtitle: 'Uploaded ${formatDateTime(record.date)}',
-    );
-  }
-
-  Future<void> _openCreatePrescription() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CreatePrescriptionScreen(
-          patientId: widget.patientId,
-          doctorId: _viewerId,
-        ),
-      ),
-    );
-    _refresh();
-  }
-
-  // Doctor only. The store checks that the doctor is verified and has the patient's access.
-  Future<void> _editMedication(Medication m) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MedicationFormScreen(
-          patientId: widget.patientId,
-          doctorId: _viewerId,
-          existing: m,
-        ),
-      ),
-    );
-    _refresh();
-  }
-
-  Future<void> _removeMedication(Medication m) async {
-    final confirmed = await showDialog<bool>(
+  Future<void> _removeMed(Medication m) async {
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove this medication?'),
-        content: Text(
-          '${m.name} ${m.dose} will be removed from the prescription. '
-          'The change is recorded in the prescription history.',
-        ),
+        title: const Text('Remove medication?'),
+        content: Text('${m.name} ${m.dose} will be removed and logged in history.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Remove', style: TextStyle(color: kTextDanger)),
@@ -279,8 +176,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-
+    if (ok != true || !mounted) return;
     try {
       prescriptionStore.removeMedication(
         patientId: widget.patientId,
@@ -289,321 +185,246 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
       );
       _refresh();
     } on PrescriptionException catch (e) {
-      _showError(e.message);
+      _toast(e.message);
     }
-  }
-
-  Widget _medicationCard(PrescribedMedicationEntry entry) {
-    final m = entry.medication;
-    final doctorLabel = (entry.doctorName == null || entry.doctorName!.isEmpty)
-        ? 'Doctor'
-        : entry.doctorName!;
-    final activeHours = reminderScheduleStore
-        .hoursFor(m.timesPerDay)
-        .map(_formatHour)
-        .join(', ');
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4F7FB),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${m.name} ${m.dose}',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D1B2A)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Prescribed by $doctorLabel • ${formatDay(entry.prescribedDate)}',
-            style: const TextStyle(fontSize: 13, color: kTextMuted),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${m.timesPerDay} time(s) a day ($activeHours) • ${m.remainingDoses} doses left',
-            style: TextStyle(color: Colors.grey[800]),
-          ),
-          if (m.instructions.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(m.instructions, style: TextStyle(color: Colors.grey[700])),
-          ],
-          if (!widget.isDoctor) ...[
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: () => _logDose(m, taken: false),
-                  child: const Text('Missed'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: m.remainingDoses > 0
-                      ? () => _logDose(m, taken: true)
-                      : null,
-                  child: const Text('Taken'),
-                ),
-              ],
-            ),
-          ],
-          if (widget.isDoctor) ...[
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _removeMedication(m),
-                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                  label: const Text('Remove', style: TextStyle(color: kTextDanger)),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: () => _editMedication(m),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Edit'),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _externalPrescriptionCard(PrescriptionRecord record, bool isPatient) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF4EC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.orange.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'External Prescription',
-                  style: TextStyle(color: kTextWarning, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              const Spacer(),
-              if (isPatient)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
-                  onPressed: () => _removeExternal(record),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            record.externalFileName ?? 'Prescription PDF',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Uploaded on ${formatDateTime(record.date)}',
-            style: TextStyle(color: Colors.grey[700], fontSize: 13),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: () => _viewExternal(record),
-              icon: const Icon(Icons.picture_as_pdf, size: 16),
-              label: const Text('View PDF'),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final viewerId = _viewerId;
-    final canView = prescriptionStore.canView(widget.patientId, viewerId);
-    final isPatient = viewerId == widget.patientId;
+    final canView = prescriptionStore.canView(widget.patientId, _viewerId);
+    final isPatient = _viewerId == widget.patientId;
+    final entries = prescriptionStore.prescribedMedicationsFor(widget.patientId);
+    final externals = prescriptionStore.externalPrescriptionsFor(widget.patientId);
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: kWarmCanvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Prescriptions & History'),
+        title: const Text('Prescriptions'),
         actions: [
           if (isPatient)
-            IconButton(
-              icon: const Icon(Icons.alarm_outlined),
-              tooltip: 'Reminder times',
-              onPressed: _openReminderTimesDialog,
-            ),
+            IconButton(icon: const Icon(CupertinoIcons.alarm, size: 21), onPressed: _openReminderDialog),
           if (canView)
             IconButton(
-              icon: const Icon(Icons.assignment_outlined),
-              tooltip: 'Checkup reports',
+              icon: const Icon(CupertinoIcons.doc_plaintext, size: 21),
               onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => CheckupReportsScreen(
-                    patientId: widget.patientId,
-                    isDoctor: widget.isDoctor,
-                  ),
+                  builder: (_) => CheckupReportsScreen(patientId: widget.patientId, isDoctor: widget.isDoctor),
                 ),
               ),
             ),
           if (canView)
-            IconButton(
-              icon: const Icon(Icons.science_outlined),
-              tooltip: 'Test Results',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => TestResultsScreen(patientId: widget.patientId, isDoctor: widget.isDoctor),
-                ),
-              ),
-            ),
-          if (canView)
-            IconButton(
-              icon: const Icon(Icons.health_and_safety_outlined),
-              tooltip: 'Medical history',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => MedicalHistoryScreen(patientId: widget.patientId),
-                ),
-              ),
-            ),
-          if (canView)
-            IconButton(
-              icon: const Icon(Icons.history),
-              tooltip: 'History',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => PrescriptionHistoryScreen(patientId: widget.patientId),
-                ),
-              ),
-            ),
-          if (isPatient)
-            IconButton(
-              icon: const Icon(Icons.manage_accounts_outlined),
-              tooltip: 'Doctor access',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => DoctorAccessScreen(patientId: widget.patientId),
-                ),
-              ).then((_) => _refresh()),
+            PopupMenuButton<String>(
+              icon: const Icon(CupertinoIcons.ellipsis_circle, size: 21),
+              onSelected: (v) {
+                final Widget screen = switch (v) {
+                  'tests' => TestResultsScreen(patientId: widget.patientId, isDoctor: widget.isDoctor),
+                  'history' => MedicalHistoryScreen(patientId: widget.patientId),
+                  'audit' => PrescriptionHistoryScreen(patientId: widget.patientId),
+                  _ => DoctorAccessScreen(patientId: widget.patientId),
+                };
+                Navigator.push(context, MaterialPageRoute(builder: (_) => screen)).then((_) => _refresh());
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'tests', child: Text('Test Results')),
+                const PopupMenuItem(value: 'history', child: Text('Medical History')),
+                const PopupMenuItem(value: 'audit', child: Text('Change History')),
+                if (isPatient) const PopupMenuItem(value: 'access', child: Text('Doctor Access')),
+              ],
             ),
         ],
       ),
       floatingActionButton: (widget.isDoctor && canView)
           ? FloatingActionButton.extended(
-              onPressed: _openCreatePrescription,
-              icon: const Icon(Icons.add),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CreatePrescriptionScreen(patientId: widget.patientId, doctorId: _viewerId),
+                ),
+              ).then((_) => _refresh()),
+              backgroundColor: kOrange,
+              foregroundColor: Colors.white,
+              icon: const Icon(CupertinoIcons.add),
               label: const Text('New Prescription'),
-              backgroundColor: const Color(0xFF102A66),
             )
           : null,
       body: !canView
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'This prescription is not shared with you.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+          ? const EmptyStateBox(
+              icon: CupertinoIcons.lock_fill,
+              title: 'Access restricted',
+              subtitle: 'This prescription is not shared with you.',
+              accentColor: kOrange,
             )
-          : _buildBody(isPatient),
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (isPatient) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          const Icon(CupertinoIcons.doc_fill, color: kOrange, size: 26),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('External Prescription', style: TextStyle(fontWeight: FontWeight.w800)),
+                                Text('Upload PDF from outside clinic', style: TextStyle(fontSize: 12.5, color: kTextSub)),
+                              ],
+                            ),
+                          ),
+                          ElevatedButton(
+                            onPressed: _uploadExternal,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: kOrange,
+                              minimumSize: const Size(0, 40),
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                            ),
+                            child: const Text('Upload'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (externals.isNotEmpty) ...[
+                  const Text('Uploaded PDFs', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  const SizedBox(height: 10),
+                  for (final r in externals)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Card(
+                        child: ListTile(
+                          leading: const Icon(CupertinoIcons.doc_text_fill, color: kOrange, size: 22),
+                          title: Text(r.externalFileName ?? 'Prescription PDF',
+                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('Uploaded ${formatDateTime(r.date)}',
+                              style: const TextStyle(fontSize: 12.5, color: kTextSub)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(CupertinoIcons.arrow_up_right_square, color: kInkBlack, size: 20),
+                                onPressed: () => openUploadedFile(
+                                  context,
+                                  title: r.externalFileName ?? 'Prescription PDF',
+                                  path: r.externalFilePath ?? '',
+                                ),
+                              ),
+                              if (isPatient)
+                                IconButton(
+                                  icon: const Icon(CupertinoIcons.trash, color: kTextDanger, size: 19),
+                                  onPressed: () {
+                                    prescriptionStore.removeExternalPrescription(
+                                      patientId: widget.patientId,
+                                      recordId: r.id,
+                                    );
+                                    _refresh();
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                ],
+                const Text('Active Medications', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                const SizedBox(height: 10),
+                if (entries.isEmpty)
+                  EmptyStateBox(
+                    icon: CupertinoIcons.capsule_fill,
+                    title: 'No medications yet',
+                    subtitle: isPatient
+                        ? 'Your doctor can prescribe medicines after you grant them access.'
+                        : 'Tap "New Prescription" below to add medicines or tests.',
+                    accentColor: kOrange,
+                  )
+                else
+                  for (final e in entries) _medCard(e),
+              ],
+            ),
     );
   }
 
-  Widget _buildBody(bool isPatient) {
-    final medicationEntries = prescriptionStore.prescribedMedicationsFor(widget.patientId);
-    final externalRecords = prescriptionStore.externalPrescriptionsFor(widget.patientId);
-
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        if (isPatient) ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _medCard(PrescribedMedicationEntry e) {
+    final m = e.medication;
+    final hrs = reminderScheduleStore.hoursFor(m.timesPerDay).map(_fmtHr).join(', ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Upload External Prescription',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D1B2A)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('${m.name} ${m.dose}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  ),
+                  StatusPill(label: '${m.remainingDoses} left', bg: kOrangeSoft, fg: kOrange),
+                ],
               ),
-              ElevatedButton.icon(
-                onPressed: _uploadExternalPrescription,
-                icon: const Icon(Icons.upload_file, size: 16),
-                label: const Text('Upload PDF'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF102A66),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
+              const SizedBox(height: 4),
+              Text(
+                'By ${e.doctorName ?? 'Doctor'} • ${formatDay(e.prescribedDate)}',
+                style: const TextStyle(fontSize: 12.5, color: kTextMuted),
+              ),
+              const SizedBox(height: 4),
+              Text('${m.timesPerDay}x/day ($hrs)', style: const TextStyle(fontSize: 13.5, color: kTextSub)),
+              if (m.instructions.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(m.instructions, style: const TextStyle(fontSize: 13, color: kTextMuted)),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: widget.isDoctor
+                    ? [
+                        OutlinedButton(
+                          onPressed: () => _removeMed(m),
+                          style: OutlinedButton.styleFrom(foregroundColor: kTextDanger, minimumSize: const Size(0, 40)),
+                          child: const Text('Remove'),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MedicationFormScreen(
+                                patientId: widget.patientId,
+                                doctorId: _viewerId,
+                                existing: m,
+                              ),
+                            ),
+                          ).then((_) => _refresh()),
+                          style: ElevatedButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 40)),
+                          child: const Text('Edit'),
+                        ),
+                      ]
+                    : [
+                        OutlinedButton(
+                          onPressed: () => _logDose(m, false),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                          child: const Text('Missed'),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: m.remainingDoses > 0 ? () => _logDose(m, true) : null,
+                          style: ElevatedButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 40)),
+                          child: const Text('Taken'),
+                        ),
+                      ],
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Upload previous prescriptions from doctors outside HealthBook so your current doctor can review them.',
-            style: TextStyle(color: kTextMuted, fontSize: 14),
-          ),
-          const SizedBox(height: 16),
-        ],
-
-        if (externalRecords.isNotEmpty) ...[
-          const Text(
-            'Patient Uploaded / External Prescriptions',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D1B2A)),
-          ),
-          const SizedBox(height: 10),
-          for (final record in externalRecords) _externalPrescriptionCard(record, isPatient),
-          const SizedBox(height: 20),
-        ],
-
-        const Text(
-          'HealthBook Medications',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF0D1B2A)),
         ),
-        const SizedBox(height: 10),
-        if (medicationEntries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: Text(
-                isPatient
-                    ? 'No medications prescribed yet. Your doctor can add them after you grant access.'
-                    : 'No medications prescribed yet. Click "New Prescription" below.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: kTextMuted),
-              ),
-            ),
-          )
-        else
-          for (final entry in medicationEntries) _medicationCard(entry),
-      ],
+      ),
     );
   }
 }

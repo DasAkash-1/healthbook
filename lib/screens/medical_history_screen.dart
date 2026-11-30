@@ -1,16 +1,15 @@
-// Screen for viewing and updating a patient's medical history (editable by the
-// patient themselves; read-only for a doctor who has been granted access).
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../services/medical_history_store.dart';
+import '../utils/app_colors.dart';
+import '../widgets/app_ui.dart';
 import '../widgets/medical_history_form.dart';
 
-// The patient can view and update their own history.
-// A doctor with the patient's access can view it, read-only.
+// Orange - White medical history screen (patient edits, doctor reads)
 class MedicalHistoryScreen extends StatefulWidget {
   final String patientId;
-
   const MedicalHistoryScreen({super.key, required this.patientId});
 
   @override
@@ -18,19 +17,18 @@ class MedicalHistoryScreen extends StatefulWidget {
 }
 
 class _MedicalHistoryScreenState extends State<MedicalHistoryScreen> {
-  final _controllers = MedicalHistoryControllers();
+  final _ctrls = MedicalHistoryControllers();
   String? _error;
 
   String get _viewerId => authService.currentUser?.id ?? '';
   bool get _isPatient => _viewerId == widget.patientId;
 
-  // Load existing medical history on entry and surface access errors if unauthorized.
   @override
   void initState() {
     super.initState();
     try {
-      final history = medicalHistoryStore.historyFor(widget.patientId, _viewerId);
-      if (history != null) _controllers.fill(history);
+      final h = medicalHistoryStore.historyFor(widget.patientId, _viewerId);
+      if (h != null) _ctrls.fill(h);
     } on MedicalHistoryException catch (e) {
       _error = e.message;
     }
@@ -38,67 +36,69 @@ class _MedicalHistoryScreenState extends State<MedicalHistoryScreen> {
 
   @override
   void dispose() {
-    _controllers.dispose();
+    _ctrls.dispose();
     super.dispose();
   }
 
-  // Persist changes made by the patient and show feedback via SnackBar.
   void _save() {
     try {
+      final existing = medicalHistoryStore.historyFor(widget.patientId, _viewerId);
+      final updated = _ctrls.toHistory().copyWith(
+            bloodGroup: existing?.bloodGroup ?? '',
+            emergencyContactName: existing?.emergencyContactName ?? '',
+            emergencyContactRelationship: existing?.emergencyContactRelationship ?? '',
+            emergencyContactPhone: existing?.emergencyContactPhone ?? '',
+            heightCm: existing?.heightCm,
+            weightKg: existing?.weightKg,
+          );
       medicalHistoryStore.save(
         patientId: widget.patientId,
         editorId: _viewerId,
-        history: _controllers.toHistory(),
+        history: updated,
       );
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Medical history saved.')),
       );
     } on MedicalHistoryException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Medical History'),
-      ),
+      backgroundColor: kWarmCanvas,
+      appBar: AppBar(title: const Text('Medical History')),
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(_error!, textAlign: TextAlign.center),
-              ),
-            )
+          ? EmptyStateBox(icon: CupertinoIcons.lock_fill, title: 'Access restricted', subtitle: _error!, accentColor: kOrange)
           : SafeArea(
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
                   Text(
                     _isPatient
-                        ? 'Keep this up to date. Doctors with your access can read it, but cannot change it.'
-                        : 'Read-only. Shared with you by the patient.',
-                    style: TextStyle(color: Colors.grey[700]),
+                        ? 'Keep allergies & conditions up to date. Authorized doctors read this before prescribing.'
+                        : 'Read-only medical history shared by the patient.',
+                    style: const TextStyle(color: kTextSub, fontSize: 13.5),
                   ),
-                  const SizedBox(height: 16),
-                  MedicalHistoryFields(
-                    controllers: _controllers,
-                    readOnly: !_isPatient,
-                  ),
-                  if (_isPatient)
-                    ElevatedButton(
-                      onPressed: _save,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                  const SizedBox(height: 14),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          MedicalHistoryFields(controllers: _ctrls, readOnly: !_isPatient),
+                          if (_isPatient)
+                            ElevatedButton(
+                              onPressed: _save,
+                              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+                              child: const Text('Save Changes'),
+                            ),
+                        ],
                       ),
-                      child: const Text('Save', style: TextStyle(fontSize: 16)),
                     ),
+                  ),
                 ],
               ),
             ),
