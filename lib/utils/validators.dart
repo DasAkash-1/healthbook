@@ -1,20 +1,18 @@
-// Form field validation helpers shared across registration, login, and profile screens.
+// registration, login, OTP ar payment form validate korar shared helper class
 class Validators {
-  Validators._(); // not meant to be instantiated
+  Validators._();
 
-  // Minimum account age enforced across the app (13 years).
   static const int minimumAge = 13;
 
-  // Validates standard email formatting after trimming whitespace.
   static String? email(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return 'Email is required';
-    final regex = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$');
-    if (!regex.hasMatch(text)) return 'Enter a valid email address';
+    if (!RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$').hasMatch(text)) {
+      return 'Enter a valid email address';
+    }
     return null;
   }
 
-  // Enforces minimum length and character variety requirements on passwords.
   static String? password(String? value) {
     final text = value ?? '';
     if (text.isEmpty) return 'Password is required';
@@ -25,14 +23,12 @@ class Validators {
     return null;
   }
 
-  // Ensures the confirmation field matches the primary password input.
   static String? confirmPassword(String? value, String original) {
     if (value == null || value.isEmpty) return 'Please confirm your password';
     if (value != original) return 'Passwords do not match';
     return null;
   }
 
-  // Validates person names allowing Unicode letters, spaces, apostrophes, dots, and hyphens.
   static String? name(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return 'Name is required';
@@ -43,9 +39,7 @@ class Validators {
     return null;
   }
 
-  // Validates phone numbers after stripping spaces and dashes.
   static String? phone(String? value) {
-    // Spaces and dashes are removed so "017 1234-5678" is accepted.
     final text = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
     if (text.isEmpty) return 'Phone number is required';
     if (!RegExp(r'^\+?\d{10,15}$').hasMatch(text)) {
@@ -54,20 +48,54 @@ class Validators {
     return null;
   }
 
-  // Rejects missing or future dates of birth and checks the 13+ minimum age rule.
   static String? dateOfBirth(DateTime? dob) {
     if (dob == null) return 'Date of birth is required';
     final today = DateTime.now();
     if (dob.isAfter(today)) return 'Date cannot be in the future';
 
     var age = today.year - dob.year;
-    final hadBirthdayThisYear =
-        today.month > dob.month ||
+    final hadBirthday = today.month > dob.month ||
         (today.month == dob.month && today.day >= dob.day);
-    if (!hadBirthdayThisYear) age--;
+    if (!hadBirthday) age--;
 
-    if (age < minimumAge) {
-      return 'You must be at least $minimumAge years old';
+    if (age < minimumAge) return 'You must be at least $minimumAge years old';
+    return null;
+  }
+
+  static String? otpCode(String? value) {
+    final text = (value ?? '').trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(text)) return 'Enter the 6-digit code';
+    return null;
+  }
+
+  // BD mobile wallet number check (bKash / Nagad / Rocket)
+  static String? bdWalletNumber(String? value) {
+    final text = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (!RegExp(r'^01[3-9]\d{8}$').hasMatch(text)) {
+      return 'Enter a valid 11-digit number (e.g. 017XXXXXXXX)';
+    }
+    return null;
+  }
+
+  static String? cardNumber(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (!RegExp(r'^\d{16}$').hasMatch(digits)) {
+      return 'Enter a valid 16-digit card number';
+    }
+    return null;
+  }
+
+  static String? cardExpiry(String? value) {
+    final m = RegExp(r'^(0[1-9]|1[0-2])\/(\d{2})$').firstMatch((value ?? '').trim());
+    if (m == null) return 'Use MM/YY format';
+    final expiry = DateTime(2000 + int.parse(m.group(2)!), int.parse(m.group(1)!) + 1, 0, 23, 59);
+    if (expiry.isBefore(DateTime.now())) return 'Card has expired';
+    return null;
+  }
+
+  static String? cardCvv(String? value) {
+    if (!RegExp(r'^\d{3,4}$').hasMatch((value ?? '').trim())) {
+      return 'Enter 3 or 4 digits';
     }
     return null;
   }

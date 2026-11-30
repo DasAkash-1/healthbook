@@ -1,6 +1,7 @@
 import '../models/app_models.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // database er jonno
 import 'package:flutter/foundation.dart'; // debugPrint er jonno
+import 'auth_service.dart' show kUseDemoMode;
 
 // Longest note a doctor can add when approving a request.
 const int kMaxApprovalNoteLength = 300;
@@ -53,6 +54,10 @@ class ClinicStore {
         id: 'seed-1',
         name: 'Dr. Sarah Ahmed',
         specialty: 'Cardiology',
+        profilePhotoPath: 'assets/doctors/doc_sarah.jpg',
+        qualifications: ['MBBS', 'FCPS (Cardiology)'],
+        yearsOfExperience: 10,
+        hospitalAffiliation: 'Mount Adora Hospital',
         chamberAddress: 'HealthPoint Diagnostic Center, 2nd Floor, Zindabazar, Sylhet, Bangladesh',
         assistantPhone: '+880 1700-000101',
       ),
@@ -60,6 +65,10 @@ class ClinicStore {
         id: 'seed-2',
         name: 'Dr. Karim Hossain',
         specialty: 'General Practice',
+        profilePhotoPath: 'assets/doctors/doc_karim.jpg',
+        qualifications: ['MBBS', 'MD (Medicine)'],
+        yearsOfExperience: 7,
+        hospitalAffiliation: 'Sylhet City Care Clinic',
         chamberAddress: 'City Care Medical Complex, 3rd Floor, Kajolshah, Sylhet, Bangladesh',
         assistantPhone: '+880 1700-000102',
       ),
@@ -67,6 +76,10 @@ class ClinicStore {
         id: 'seed-3',
         name: 'Dr. Nusrat Jahan',
         specialty: 'Dermatology',
+        profilePhotoPath: 'assets/doctors/doc_nusrat.jpg',
+        qualifications: ['MBBS', 'DDV (Skin)'],
+        yearsOfExperience: 9,
+        hospitalAffiliation: 'Green Life Skin Center',
         chamberAddress: 'Green Life Consultation Center, 4th Floor, Subhanighat, Sylhet, Bangladesh',
         assistantPhone: '+880 1700-000103',
       ),
@@ -128,6 +141,15 @@ class ClinicStore {
         name: data['name'] as String? ?? '',
         specialty: data['specialty'] as String? ?? '',
         licenseNumber: data['licenseNumber'] as String? ?? '',
+        profilePhotoPath: data['profilePhotoPath'] as String? ?? '',
+        chamberAddress: data['chamberAddress'] as String? ?? '',
+        assistantPhone: data['assistantPhone'] as String? ?? '',
+        hospitalAffiliation: data['hospitalAffiliation'] as String? ?? '',
+        biography: data['biography'] as String? ?? '',
+        yearsOfExperience: (data['yearsOfExperience'] as num?)?.toInt() ?? 0,
+        qualifications: (data['qualifications'] as List<dynamic>? ?? [])
+            .map((e) => '$e')
+            .toList(),
       ));
 
 
@@ -276,6 +298,7 @@ class ClinicStore {
   // ekta ghonta firestore er openHours list e add ba remove kore
   // fail korle app crash korbe na, shudhu log e dekhabe
   Future<void> _saveHour(String doctorId, DateTime hour, bool open) async {
+    if (kUseDemoMode) return; // demo mode e Firestore write skip korchi
     try {
       final stamp = Timestamp.fromDate(hour);
 

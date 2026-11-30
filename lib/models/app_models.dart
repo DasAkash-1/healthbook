@@ -1,13 +1,10 @@
-// Shared domain enums, constants, and core models for users, doctors, and bookings.
+// app er core model gula (User, Doctor, Appointment, Summary)
 enum UserRole { patient, doctor }
 
 enum AppointmentStatus { pending, approved, rejected, cancelled }
 
-// Standard duration of a single appointment slot (20 minutes).
+// protita appointment slot 20 minute er
 const Duration kSlotLength = Duration(minutes: 20);
-
-// Visit types and reasons offered on appointment screens.
-// Choosing "Other" requires the user to type a custom reason themselves.
 const String kOtherReason = 'Other';
 
 const List<String> kVisitTypes = [
@@ -19,7 +16,6 @@ const List<String> kVisitTypes = [
   kOtherReason,
 ];
 
-// Preset reasons a patient can select when cancelling an approved appointment.
 const List<String> kPatientCancelReasons = [
   "I'm feeling better and no longer need the visit",
   "I'm sick and can't come",
@@ -30,7 +26,6 @@ const List<String> kPatientCancelReasons = [
   kOtherReason,
 ];
 
-// Preset reasons a doctor can select when rejecting a pending booking request.
 const List<String> kDoctorRejectReasons = [
   'Fully booked that day',
   'Not taking new patients right now',
@@ -39,21 +34,22 @@ const List<String> kDoctorRejectReasons = [
   kOtherReason,
 ];
 
-// Authenticated user profile stored in memory by AuthService.
+// login kora user er data model (patient ba doctor)
 class AppUser {
-  final String id; // ekhon theke firebase uid, age email chilo
-  final String email; // email ta alada field e rakhlam, profile screen e dekhanor jonno
+  final String id; // firebase uid (demo mode e email)
+  final String email;
   final String name;
   final UserRole role;
-  final String phone; // empty for seeded demo accounts
-  final DateTime? dateOfBirth; // null for seeded demo accounts
-  final String? profilePhotoPath;
+  final String phone;
+  final DateTime? dateOfBirth;
+  final String? profilePhotoPath; // local file path ba base64 data URI
   final String? gender;
   final String? homeAddress;
+  final bool emailVerified;
 
   const AppUser({
     required this.id,
-    this.email = '', // default khali, jate FakeAuthService er kaj na bhange
+    this.email = '',
     required this.name,
     required this.role,
     this.phone = '',
@@ -61,18 +57,22 @@ class AppUser {
     this.profilePhotoPath,
     this.gender,
     this.homeAddress,
+    this.emailVerified = true,
   });
 
   AppUser copyWith({
+    String? email,
     String? name,
     String? phone,
     DateTime? dateOfBirth,
     String? profilePhotoPath,
     String? gender,
     String? homeAddress,
+    bool? emailVerified,
   }) {
     return AppUser(
       id: id,
+      email: email ?? this.email,
       name: name ?? this.name,
       role: role,
       phone: phone ?? this.phone,
@@ -80,11 +80,12 @@ class AppUser {
       profilePhotoPath: profilePhotoPath ?? this.profilePhotoPath,
       gender: gender ?? this.gender,
       homeAddress: homeAddress ?? this.homeAddress,
+      emailVerified: emailVerified ?? this.emailVerified,
     );
   }
 }
 
-// Doctor directory entry managed by ClinicStore.
+// doctor directory te dekhanor jonno Doctor model
 class Doctor {
   final String id;
   final String name;
@@ -156,26 +157,24 @@ class Doctor {
   }
 }
 
-// Represents a patient's appointment request or scheduled visit with a doctor.
+// patient ar doctor er appointment record + payment info
 class Appointment {
   final String id;
   final String patientId;
   final String patientName;
   final String doctorId;
   final DateTime start;
-  final String visitType; // one of kVisitTypes, or empty if omitted
+  final String visitType;
   final String note;
   AppointmentStatus status;
-
-  // Reason entered when a doctor rejects a request or a patient cancels.
-  // Empty when no reason applies (e.g., cancelling a still-pending request).
   String reason;
-
-  // Optional note added by the doctor on approval (e.g., "bring your reports").
   String approvalNote;
-
-  // Snapshot of consultation fee at the time of booking.
   final double consultationFee;
+
+  // payment complete hole egulo set hobe
+  String paymentStatus; // 'unpaid', 'paid', 'refunded'
+  String paymentMethod; // 'bKash', 'Nagad', 'Rocket', 'Debit / Credit Card'
+  String transactionId;
 
   Appointment({
     required this.id,
@@ -189,25 +188,26 @@ class Appointment {
     this.reason = '',
     this.approvalNote = '',
     this.consultationFee = 0.0,
+    this.paymentStatus = 'unpaid',
+    this.paymentMethod = '',
+    this.transactionId = '',
   });
 
-  // Appointment end time computed from start + kSlotLength.
   DateTime get end => start.add(kSlotLength);
 
-  // Pending and approved appointments reserve the doctor's time slot.
   bool get isActive =>
       status == AppointmentStatus.pending ||
       status == AppointmentStatus.approved;
 
-  // True if the appointment is active and has not finished at [now].
   bool isUpcomingAt(DateTime now) => isActive && end.isAfter(now);
+  bool get isPaid => paymentStatus == 'paid';
+  bool get isRefunded => paymentStatus == 'refunded';
 }
 
-// Aggregated metrics displayed at the top of the doctor's Requests/home summary.
 class DoctorSummary {
-  final int visitsToday; // approved visits today, including finished ones
-  final int pendingRequests; // active pending requests whose end time hasn't passed
-  final Appointment? nextVisit; // earliest upcoming approved visit today, if any
+  final int visitsToday;
+  final int pendingRequests;
+  final Appointment? nextVisit;
 
   const DoctorSummary({
     required this.visitsToday,

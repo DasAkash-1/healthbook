@@ -1,16 +1,11 @@
-// In-app image viewer with pinch-to-zoom for uploaded local image files.
-// PDFs are delegated to external viewers via openUploadedFile.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';
+import '../widgets/app_ui.dart';
 
-// Shows an image that a patient uploaded, with pinch to zoom.
-// PDFs are opened in the phone's own PDF reader instead (see openUploadedFile).
-//
-// TODO(backend): uploaded files will live in cloud storage. Until then only the path on
-// the phone that picked the file is kept, so the file can only be opened on that phone.
+// uploaded image report zoom kore dekhar viewer
 class FileViewerScreen extends StatelessWidget {
   final String title;
   final String path;
@@ -23,47 +18,39 @@ class FileViewerScreen extends StatelessWidget {
     this.subtitle,
   });
 
-  Widget _message(String text) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(text, textAlign: TextAlign.center),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: Text(title, overflow: TextOverflow.ellipsis),
-      ),
+      appBar: AppBar(title: Text(title, overflow: TextOverflow.ellipsis)),
       body: SafeArea(
         child: Column(
           children: [
             if (subtitle != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    subtitle!,
-                    style: const TextStyle(fontSize: 14, color: kTextMuted),
-                  ),
+                  child: Text(subtitle!, style: const TextStyle(fontSize: 13.5, color: kTextSub)),
                 ),
               ),
             Expanded(
-              child: InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 5,
-                child: Center(
-                  child: Image.file(
-                    File(path),
-                    errorBuilder: (context, error, stackTrace) =>
-                        _message('This image could not be opened.'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: InteractiveViewer(
+                    minScale: 0.5,
+                    maxScale: 5,
+                    child: Center(
+                      child: Image.file(
+                        File(path),
+                        errorBuilder: (_, _, _) => const EmptyStateBox(
+                          icon: Icons.broken_image_outlined,
+                          title: 'Image unavailable',
+                          subtitle: 'This image could not be opened on this device.',
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

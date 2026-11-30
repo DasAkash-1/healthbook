@@ -1,10 +1,11 @@
-// Screen allowing users to enter height (cm) and weight (kg) to calculate
-// Body Mass Index and view its WHO adult category.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../utils/bmi.dart';
 import '../utils/app_colors.dart';
+import '../utils/bmi.dart';
+import '../widgets/app_ui.dart';
 
+// Orange - White BMI & Body Vitals screen (inspired by editorial vitals UI)
 class BmiScreen extends StatefulWidget {
   const BmiScreen({super.key});
 
@@ -13,10 +14,16 @@ class BmiScreen extends StatefulWidget {
 }
 
 class _BmiScreenState extends State<BmiScreen> {
-  final _heightCtrl = TextEditingController();
-  final _weightCtrl = TextEditingController();
+  final _heightCtrl = TextEditingController(text: '170');
+  final _weightCtrl = TextEditingController(text: '68');
   BmiResult? _result;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _calculate();
+  }
 
   @override
   void dispose() {
@@ -25,158 +32,255 @@ class _BmiScreenState extends State<BmiScreen> {
     super.dispose();
   }
 
-  // Parses numeric inputs, validates ranges, and updates either [_error] or [_result].
   void _calculate() {
-    final height = double.tryParse(_heightCtrl.text.trim());
-    final weight = double.tryParse(_weightCtrl.text.trim());
-    final error = validateHeightCm(height) ?? validateWeightKg(weight);
-
+    final h = double.tryParse(_heightCtrl.text.trim());
+    final w = double.tryParse(_weightCtrl.text.trim());
+    final err = validateHeightCm(h) ?? validateWeightKg(w);
     setState(() {
-      _error = error;
-      _result = error == null
-          ? calculateBmi(heightCm: height!, weightKg: weight!)
-          : null;
+      _error = err;
+      _result = err == null ? calculateBmi(heightCm: h!, weightKg: w!) : null;
     });
   }
 
-  Color _colorFor(BmiCategory category) {
-    switch (category) {
-      case BmiCategory.underweight:
-        return Colors.blue;
-      case BmiCategory.normal:
-        return Colors.green;
-      case BmiCategory.overweight:
-        return Colors.orange;
-      case BmiCategory.obese:
-        return Colors.red;
-    }
-  }
-
-  // Darker versions of the category colours, for text on the light tint behind them.
-  Color _textColorFor(BmiCategory category) {
-    switch (category) {
-      case BmiCategory.underweight:
-        return const Color(0xFF0D47A1);
-      case BmiCategory.normal:
-        return kTextSuccess;
-      case BmiCategory.overweight:
-        return kTextWarning;
-      case BmiCategory.obese:
-        return kTextDanger;
-    }
-  }
-
-  Widget _field({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: TextField(
-        controller: controller,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          filled: true,
-          fillColor: Colors.grey.shade100,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 2),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildResult(BmiResult result) {
-    final color = _colorFor(result.category);
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Your BMI',
-            style: TextStyle(fontSize: 16, color: Colors.grey[800]),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            result.value.toStringAsFixed(1),
-            style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            result.categoryLabel,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: _textColorFor(result.category),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'BMI is a general guide. It does not measure body fat or overall health '
-            'on its own. Talk to your doctor about your results.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Colors.grey[700]),
-          ),
-        ],
-      ),
-    );
-  }
+  String _tipFor(BmiCategory c) => switch (c) {
+        BmiCategory.underweight => 'Below healthy range (18.5–24.9). Discuss balanced nutrition with your doctor.',
+        BmiCategory.normal => 'Your BMI sits comfortably inside the healthy WHO adult range (18.5–24.9).',
+        BmiCategory.overweight => 'Slightly above healthy range (25.0–29.9). Regular activity and diet guidance help.',
+        BmiCategory.obese => 'Above 30.0. Schedule a general checkup for a personalized health plan.',
+      };
 
   @override
   Widget build(BuildContext context) {
+    final bmi = _result;
+
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('BMI Calculator'),
-      ),
+      backgroundColor: kWarmCanvas,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
           children: [
-            _field(
-              controller: _heightCtrl,
-              label: 'Height (cm)',
-              icon: Icons.height,
+            // minimalist iOS top bar (<  Body Vitals)
+            Row(
+              children: [
+                IosCircleButton(
+                  icon: CupertinoIcons.chevron_back,
+                  onTap: () => Navigator.pop(context),
+                ),
+                const Expanded(
+                  child: Text(
+                    'Body Vitals & BMI',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, color: kTextDark),
+                  ),
+                ),
+                const SizedBox(width: 42),
+              ],
             ),
-            _field(
-              controller: _weightCtrl,
-              label: 'Weight (kg)',
-              icon: Icons.monitor_weight_outlined,
+            const SizedBox(height: 18),
+
+            // Big editorial readout (matching "95 bmp" style in orange-white reference)
+            const Text('Your BMI Summary', style: TextStyle(fontSize: 14.5, color: kTextSub, fontWeight: FontWeight.w500)),
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  bmi != null ? bmi.value.toStringAsFixed(1) : '--',
+                  style: const TextStyle(
+                    fontSize: 52,
+                    fontWeight: FontWeight.w900,
+                    color: kTextDark,
+                    letterSpacing: -1.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text('kg/m²', style: TextStyle(fontSize: 16, color: kTextSub, fontWeight: FontWeight.w600)),
+                const Spacer(),
+                if (bmi != null)
+                  StatusPill(label: bmi.categoryLabel, bg: kOrangeSoft, fg: kOrange),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+
+            // Orange vertical capsule visualizer card (matching orange-white reference chart!)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text('BMI Range Scale', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: kTextSub)),
+                        const Spacer(),
+                        Text(
+                          bmi != null ? '${bmi.value.toStringAsFixed(1)} idx' : 'Enter values',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: kTextDark),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 82,
+                      width: double.infinity,
+                      child: CustomPaint(
+                        painter: _OrangeScalePainter(bmiValue: bmi?.value ?? 22.0),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('15', style: TextStyle(fontSize: 11.5, color: kTextMuted)),
+                        Text('18.5', style: TextStyle(fontSize: 11.5, color: kTextMuted)),
+                        Text('25', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: kTextDark)),
+                        Text('30', style: TextStyle(fontSize: 11.5, color: kTextMuted)),
+                        Text('38', style: TextStyle(fontSize: 11.5, color: kTextMuted)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 2 crisp metric input cards side-by-side
+            Row(
+              children: [
+                Expanded(
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Height (cm)', style: TextStyle(fontSize: 12, color: kTextSub, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _heightCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              fillColor: kWarmCanvas,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Weight (kg)', style: TextStyle(fontSize: 12, color: kTextSub, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _weightCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              fillColor: kWarmCanvas,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: kTextDanger, fontWeight: FontWeight.w700),
+                ),
+              ),
+
             ElevatedButton(
               onPressed: _calculate,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: const Text('Calculate', style: TextStyle(fontSize: 16)),
+              style: ElevatedButton.styleFrom(backgroundColor: kInkBlack),
+              child: const Text('Update BMI'),
             ),
-            const SizedBox(height: 20),
-            if (_error != null)
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: kTextDanger),
+
+            if (bmi != null) ...[
+              const SizedBox(height: 16),
+              // Signature Orange rounded insight callout pill (from orange-white screen idea.jpeg!)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  color: kOrange,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(CupertinoIcons.info_circle_fill, color: Colors.white, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        _tipFor(bmi.category),
+                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            if (_result != null) _buildResult(_result!),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+// draws clean orange vertical capsule bars highlighting where the user's BMI sits
+class _OrangeScalePainter extends CustomPainter {
+  final double bmiValue;
+  _OrangeScalePainter({required this.bmiValue});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const bars = 22;
+    final norm = ((bmiValue - 15) / 23).clamp(0.0, 1.0);
+    final activeIdx = (norm * (bars - 1)).round();
+    final step = size.width / bars;
+
+    for (int i = 0; i < bars; i++) {
+      final dist = (i - activeIdx).abs();
+      final isFocus = dist <= 1;
+      final hRatio = isFocus ? 0.92 : (0.35 + ((i * 7) % 5) * 0.11);
+      final barH = size.height * hRatio;
+      final top = (size.height - barH) * 0.5;
+      final x = i * step + step * 0.28;
+      final w = step * 0.44;
+
+      final paint = Paint()
+        ..color = isFocus
+            ? kOrange
+            : kOrange.withValues(alpha: dist <= 4 ? 0.55 : 0.24)
+        ..style = PaintingStyle.fill;
+
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x, top, w, barH), const Radius.circular(6)),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OrangeScalePainter old) => old.bmiValue != bmiValue;
 }

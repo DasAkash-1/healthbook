@@ -1,15 +1,18 @@
-// Sign-in screen supporting email/password login, role-based routing to
-// HomePage or DoctorHomePage, and debug-only demo account shortcuts.
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
+import '../utils/app_colors.dart';
+import '../widgets/app_ui.dart';
 import 'doctor_home_page.dart';
+import 'email_otp_screen.dart';
 import 'home_page.dart';
 import 'register_screen.dart';
-import '../utils/app_colors.dart';
 
+// Dark Indigo - White Login screen + demo account shortcuts
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -19,23 +22,21 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
-  final _passwordCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool _obscure = true;
   bool _loading = false;
 
   @override
   void dispose() {
     _emailCtrl.dispose();
-    _passwordCtrl.dispose();
+    _passCtrl.dispose();
     super.dispose();
   }
 
-  // Validates credentials via AuthService and routes by UserRole.
   Future<void> _login() async {
     final email = _emailCtrl.text.trim();
-    final password = _passwordCtrl.text;
-
-    if (email.isEmpty || password.isEmpty) {
+    final pass = _passCtrl.text;
+    if (email.isEmpty || pass.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Enter your email and password.')),
       );
@@ -44,159 +45,169 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _loading = true);
     try {
-      final user = await authService.login(email: email, password: password);
+      final user = await authService.login(email: email, password: pass);
       if (!mounted) return;
-      final Widget next = user.role == UserRole.doctor
-          ? const DoctorHomePage()
-          : const HomePage();
-      Navigator.pushReplacement(
+      final next = user.role == UserRole.doctor ? const DoctorHomePage() : const HomePage();
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => next));
+    } on EmailNotVerifiedException catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      final ok = await Navigator.push<bool>(
         context,
-        MaterialPageRoute(builder: (_) => next),
+        MaterialPageRoute(
+          builder: (_) => EmailOtpScreen(
+            email: e.email,
+            recipientName: e.name,
+            uid: e.uid,
+            purpose: 'login_verification',
+          ),
+        ),
       );
+      if (ok == true && mounted) _login();
+      return;
     } on AuthException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  // Populates demo credentials and immediately triggers sign-in (debug builds only).
-  void _demoLogin(String email, String password) {
+  void _demoLogin(String email) {
     _emailCtrl.text = email;
-    _passwordCtrl.text = password;
+    _passCtrl.text = kDemoPassword;
     _login();
-  }
-
-  Widget _field({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    TextInputType? keyboardType,
-    bool obscure = false,
-    Widget? suffix,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        obscureText: obscure,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-          suffixIcon: suffix,
-          filled: true,
-          fillColor: Colors.grey.shade100,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Colors.blueAccent, width: 2),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Log In'),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Welcome back. Log in to continue.',
-                style: TextStyle(fontSize: 16, color: Colors.grey[700]),
-              ),
-              const SizedBox(height: 24),
-              _field(
-                controller: _emailCtrl,
-                label: 'Email',
-                icon: Icons.email_outlined,
-                keyboardType: TextInputType.emailAddress,
-              ),
-              _field(
-                controller: _passwordCtrl,
-                label: 'Password',
-                icon: Icons.lock_outline,
-                obscure: _obscure,
-                suffix: IconButton(
-                  icon: Icon(
-                    _obscure ? Icons.visibility : Icons.visibility_off,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: _loading ? null : _login,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: _loading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Log in', style: TextStyle(fontSize: 16)),
-              ),
-              if (kDebugMode) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Demo accounts (debug builds only)',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: kTextMuted),
-                ),
-                const SizedBox(height: 8),
+      body: Column(
+        children: [
+          // Dark Indigo hero banner
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 24, 24, 28),
+            decoration: const BoxDecoration(
+              gradient: AppTheme.indigoHeader,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _loading
-                            ? null
-                            : () => _demoLogin(kDemoPatientEmail, kDemoPassword),
-                        child: const Text('Demo patient'),
-                      ),
+                    const Text(
+                      'Healthbook',
+                      style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _loading
-                            ? null
-                            : () => _demoLogin(kDemoDoctorEmail, kDemoPassword),
-                        child: const Text('Demo doctor'),
-                      ),
-                    ),
+                    const Spacer(),
+                    if (kUseDemoMode)
+                      const StatusPill(label: 'Demo Mode', bg: Colors.white, fg: kIndigoDark),
                   ],
                 ),
-              ],
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton(
-                  onPressed: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                  ),
-                  child: const Text('New here? Create an account'),
+                const SizedBox(height: 22),
+                const Text(
+                  'Welcome Back',
+                  style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: -0.6),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  'Sign in to access your doctors, health records, and receipts.',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14),
+                ),
+              ],
+            ),
           ),
-        ),
+
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(22),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email Address',
+                            prefixIcon: Icon(CupertinoIcons.mail, size: 19),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _passCtrl,
+                          obscureText: _obscure,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(CupertinoIcons.lock, size: 19),
+                            suffixIcon: IconButton(
+                              icon: Icon(_obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash, size: 19),
+                              onPressed: () => setState(() => _obscure = !_obscure),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton(
+                          onPressed: _loading ? null : _login,
+                          style: ElevatedButton.styleFrom(backgroundColor: kIndigoDark),
+                          child: _loading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                                )
+                              : const Text('Log In'),
+                        ),
+                        if (kDebugMode) ...[
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Quick Demo Login',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12.5, color: kTextMuted),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _loading ? null : () => _demoLogin(kDemoPatientEmail),
+                                  icon: const Icon(CupertinoIcons.person_fill, size: 16),
+                                  label: const Text('Patient'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: _loading ? null : () => _demoLogin(kDemoDoctorEmail),
+                                  icon: const Icon(CupertinoIcons.heart_fill, size: 16),
+                                  label: const Text('Doctor'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                    ),
+                    child: const Text('New to Healthbook? Create an account'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/checkup_report.dart';
@@ -5,10 +6,9 @@ import '../services/auth_service.dart';
 import '../services/checkup_report_store.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
+import '../widgets/app_ui.dart';
 
-// Displays doctor-authored checkup reports for [patientId].
-// - Patients (and authorized doctors) view reports read-only.
-// - A verified doctor with access can also write a new checkup report.
+// Orange - White doctor checkup reports & vitals screen
 class CheckupReportsScreen extends StatefulWidget {
   final String patientId;
   final bool isDoctor;
@@ -26,360 +26,199 @@ class CheckupReportsScreen extends StatefulWidget {
 class _CheckupReportsScreenState extends State<CheckupReportsScreen> {
   String get _viewerId => authService.currentUser?.id ?? '';
 
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  // Opens a modal bottom sheet where an authorized doctor records a checkup report.
-  Future<void> _openCreateReportSheet() async {
+  Future<void> _openCreateSheet() async {
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: kCard,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _CreateCheckupReportSheet(
-        patientId: widget.patientId,
-        doctorId: _viewerId,
-      ),
+      builder: (_) => _CreateReportSheet(patientId: widget.patientId, doctorId: _viewerId),
     );
-    if (created == true) {
-      _refresh();
-    }
-  }
-
-  // Builds compact chips for any vitals that were entered on a report.
-  List<Widget> _vitalsChips(CheckupReport r) {
-    final items = <String>[];
-    if (r.bloodPressure.isNotEmpty) items.add('BP: ${r.bloodPressure}');
-    if (r.heartRateBpm != null) items.add('Pulse: ${r.heartRateBpm} bpm');
-    if (r.temperatureC != null) items.add('Temp: ${r.temperatureC} C');
-    if (r.weightKg != null) items.add('Weight: ${r.weightKg} kg');
-
-    return items
-        .map(
-          (label) => Chip(
-            label: Text(label, style: const TextStyle(fontSize: 12)),
-            backgroundColor: Colors.white,
-            side: BorderSide(color: Colors.grey.shade300),
-            visualDensity: VisualDensity.compact,
-          ),
-        )
-        .toList();
-  }
-
-  Widget _reportCard(CheckupReport r) {
-    final chips = _vitalsChips(r);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF4F7FB),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  r.chiefComplaintOrDiagnosis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0D1B2A),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${r.doctorName} (${r.specialty}) • ${formatDateTime(r.createdAt)}',
-            style: const TextStyle(fontSize: 13, color: kTextMuted),
-          ),
-          if (chips.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 6, children: chips),
-          ],
-          if (r.clinicalNotes.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            const Text(
-              'Clinical notes',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-            const SizedBox(height: 2),
-            Text(r.clinicalNotes, style: TextStyle(color: Colors.grey[800])),
-          ],
-          if (r.followUpAdvice.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            const Text(
-              'Follow-up advice',
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-            const SizedBox(height: 2),
-            Text(r.followUpAdvice, style: TextStyle(color: Colors.grey[800])),
-          ],
-        ],
-      ),
-    );
+    if (created == true && mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final viewerId = _viewerId;
-    final canView = checkupReportStore.canView(widget.patientId, viewerId);
+    final canView = checkupReportStore.canView(widget.patientId, _viewerId);
     final canCreate = widget.isDoctor && canView;
-
-    List<CheckupReport> reports = const [];
-    if (canView) {
-      reports = checkupReportStore.reportsFor(widget.patientId, viewerId);
-    }
+    final reports = canView
+        ? checkupReportStore.reportsFor(widget.patientId, _viewerId)
+        : const <CheckupReport>[];
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('Checkup Reports'),
-      ),
+      backgroundColor: kWarmCanvas,
+      appBar: AppBar(title: const Text('Checkup Reports')),
       floatingActionButton: canCreate
           ? FloatingActionButton.extended(
-              onPressed: _openCreateReportSheet,
-              icon: const Icon(Icons.add),
-              label: const Text('New Checkup Report'),
-              backgroundColor: const Color(0xFF102A66),
+              onPressed: _openCreateSheet,
+              backgroundColor: kOrange,
               foregroundColor: Colors.white,
+              icon: const Icon(CupertinoIcons.add),
+              label: const Text('New Report'),
             )
           : null,
       body: !canView
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'Checkup reports are not shared with you.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+          ? const EmptyStateBox(
+              icon: CupertinoIcons.lock_fill,
+              title: 'Reports not shared',
+              subtitle: 'Checkup reports are not shared with you.',
+              accentColor: kOrange,
             )
           : reports.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      canCreate
-                          ? 'No checkup reports recorded yet. Tap "New Checkup Report" to add one.'
-                          : 'No checkup reports recorded yet.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: kTextMuted),
-                    ),
-                  ),
+              ? EmptyStateBox(
+                  icon: CupertinoIcons.doc_plaintext,
+                  title: 'No checkup reports yet',
+                  subtitle: canCreate
+                      ? 'Tap "New Report" to record diagnosis and vitals.'
+                      : 'Doctor checkup summaries will appear here after your visit.',
+                  accentColor: kOrange,
                 )
-              : ListView(
+              : ListView.separated(
                   padding: const EdgeInsets.all(20),
-                  children: [
-                    for (final r in reports) _reportCard(r),
-                  ],
+                  itemCount: reports.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => _reportCard(reports[i]),
                 ),
+    );
+  }
+
+  Widget _reportCard(CheckupReport r) {
+    final vitals = <String>[
+      if (r.bloodPressure.isNotEmpty) 'BP ${r.bloodPressure}',
+      if (r.heartRateBpm != null) 'Pulse ${r.heartRateBpm} bpm',
+      if (r.temperatureC != null) '${r.temperatureC}°C',
+      if (r.weightKg != null) '${r.weightKg} kg',
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(r.chiefComplaintOrDiagnosis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text('${r.doctorName} (${r.specialty}) • ${formatDateTime(r.createdAt)}',
+                style: const TextStyle(fontSize: 12.5, color: kTextMuted)),
+            if (vitals.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final v in vitals) StatusPill(label: v, bg: kOrangeSoft, fg: kOrange),
+                ],
+              ),
+            ],
+            if (r.clinicalNotes.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text('Notes: ${r.clinicalNotes}', style: const TextStyle(fontSize: 13.5, color: kTextSub)),
+            ],
+            if (r.followUpAdvice.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Follow-up: ${r.followUpAdvice}',
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: kTextDark)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
-// Form sheet used by a verified doctor with access to submit a new checkup report.
-class _CreateCheckupReportSheet extends StatefulWidget {
+class _CreateReportSheet extends StatefulWidget {
   final String patientId;
   final String doctorId;
-
-  const _CreateCheckupReportSheet({
-    required this.patientId,
-    required this.doctorId,
-  });
+  const _CreateReportSheet({required this.patientId, required this.doctorId});
 
   @override
-  State<_CreateCheckupReportSheet> createState() =>
-      _CreateCheckupReportSheetState();
+  State<_CreateReportSheet> createState() => _CreateReportSheetState();
 }
 
-class _CreateCheckupReportSheetState extends State<_CreateCheckupReportSheet> {
-  final _diagnosisCtrl = TextEditingController();
+class _CreateReportSheetState extends State<_CreateReportSheet> {
+  final _diagCtrl = TextEditingController();
   final _bpCtrl = TextEditingController();
   final _pulseCtrl = TextEditingController();
   final _tempCtrl = TextEditingController();
   final _weightCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
-  final _followUpCtrl = TextEditingController();
+  final _followCtrl = TextEditingController();
 
   @override
   void dispose() {
-    _diagnosisCtrl.dispose();
+    _diagCtrl.dispose();
     _bpCtrl.dispose();
     _pulseCtrl.dispose();
     _tempCtrl.dispose();
     _weightCtrl.dispose();
     _notesCtrl.dispose();
-    _followUpCtrl.dispose();
+    _followCtrl.dispose();
     super.dispose();
   }
 
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  void _submit() {
-    // Parse optional numeric vitals only when the doctor typed something.
-    int? pulse;
-    if (_pulseCtrl.text.trim().isNotEmpty) {
-      pulse = int.tryParse(_pulseCtrl.text.trim());
-      if (pulse == null) {
-        _showError('Heart rate must be a whole number (bpm).');
-        return;
-      }
-    }
-
-    double? temp;
-    if (_tempCtrl.text.trim().isNotEmpty) {
-      temp = double.tryParse(_tempCtrl.text.trim());
-      if (temp == null) {
-        _showError('Temperature must be a valid number (C).');
-        return;
-      }
-    }
-
-    double? weight;
-    if (_weightCtrl.text.trim().isNotEmpty) {
-      weight = double.tryParse(_weightCtrl.text.trim());
-      if (weight == null) {
-        _showError('Weight must be a valid number (kg).');
-        return;
-      }
-    }
+  void _save() {
+    final pulse = _pulseCtrl.text.trim().isEmpty ? null : int.tryParse(_pulseCtrl.text.trim());
+    final temp = _tempCtrl.text.trim().isEmpty ? null : double.tryParse(_tempCtrl.text.trim());
+    final weight = _weightCtrl.text.trim().isEmpty ? null : double.tryParse(_weightCtrl.text.trim());
 
     try {
       checkupReportStore.createReport(
         patientId: widget.patientId,
         doctorId: widget.doctorId,
-        chiefComplaintOrDiagnosis: _diagnosisCtrl.text,
+        chiefComplaintOrDiagnosis: _diagCtrl.text,
         bloodPressure: _bpCtrl.text,
         heartRateBpm: pulse,
         temperatureC: temp,
         weightKg: weight,
         clinicalNotes: _notesCtrl.text,
-        followUpAdvice: _followUpCtrl.text,
+        followUpAdvice: _followCtrl.text,
       );
       Navigator.pop(context, true);
     } on CheckupReportException catch (e) {
-      _showError(e.message);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
-  }
-
-  InputDecoration _dec(String label, {String? hint}) {
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      filled: true,
-      fillColor: Colors.grey.shade100,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide.none,
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'New Checkup Report',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            const Text('New Checkup Report', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 14),
-            TextField(
-              controller: _diagnosisCtrl,
-              maxLines: 2,
-              decoration: _dec(
-                'Diagnosis / Checkup summary *',
-                hint: 'e.g. Seasonal viral fever, mild dehydration',
-              ),
-            ),
-            const SizedBox(height: 12),
+            TextField(controller: _diagCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Diagnosis / Findings *')),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _bpCtrl,
-                    decoration: _dec('Blood pressure', hint: '120/80'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _pulseCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: _dec('Pulse (bpm)', hint: '76'),
-                  ),
-                ),
+                Expanded(child: TextField(controller: _bpCtrl, decoration: const InputDecoration(labelText: 'BP', hintText: '120/80'))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: _pulseCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Pulse bpm'))),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _tempCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: _dec('Temp (C)', hint: '37.0'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _weightCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: _dec('Weight (kg)', hint: '68.5'),
-                  ),
-                ),
+                Expanded(child: TextField(controller: _tempCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Temp °C'))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: _weightCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Weight kg'))),
               ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _notesCtrl,
-              maxLines: 2,
-              decoration: _dec('Clinical notes (optional)'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _followUpCtrl,
-              decoration: _dec(
-                'Follow-up advice (optional)',
-                hint: 'e.g. Review after 5 days if fever persists',
-              ),
-            ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 10),
+            TextField(controller: _notesCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Clinical Notes')),
+            const SizedBox(height: 10),
+            TextField(controller: _followCtrl, decoration: const InputDecoration(labelText: 'Follow-up Advice')),
+            const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: _submit,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                backgroundColor: const Color(0xFF102A66),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'Save Checkup Report',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              onPressed: _save,
+              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+              child: const Text('Save Checkup Report'),
             ),
           ],
         ),
