@@ -42,7 +42,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   int _step = 0;
   bool _obscure = true;
   bool _loading = false;
-  bool _agreed = true; // visual only for now, see _termsRow
+  bool _agreed = true; // checkbox off korle next step block hobe
 
   static const _specialties = [
     'General Practice', 'Cardiology', 'Dermatology',
@@ -92,7 +92,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   void _next() {
     if (_step == 0) {
-      if (_accountKey.currentState!.validate()) setState(() => _step = 1);
+      if (!_accountKey.currentState!.validate()) return;
+      if (!_agreed) {
+        _toast('Please agree to the Terms of Service to continue.');
+        return;
+      }
+      setState(() => _step = 1);
       return;
     }
     if (!_profileKey.currentState!.validate()) return;
@@ -202,8 +207,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ],
       );
 
-  // "I agree to the Terms of Service" row. Visual only: it does not block sign-up
-  // and the link opens nothing yet.
+  // Terms of Service modal sheet — tap korle clean summary dekhabe
+  void _openTermsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Healthbook Terms of Service',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kIndigoDark),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '1. Clinical Privacy: Your medical history, prescriptions, and lab reports are private. Doctors only view them after an approved appointment and your explicit access grant.\n\n'
+              '2. Appointments & Refunds: Payments made through bKash, Nagad, Rocket, or Card are automatically refunded if a doctor declines or you cancel before the visit starts.\n\n'
+              '3. Account Security: Email ownership is verified using a 6-digit OTP stored as a salted SHA-256 hash. Healthbook tools (like BMI and allergy text-matching) support care but do not replace a doctor\'s diagnosis.',
+              style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
+            ),
+            const SizedBox(height: 18),
+            AuthButton(
+              label: 'Accept & Close',
+              onPressed: () {
+                setState(() => _agreed = true);
+                Navigator.pop(ctx);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // "I agree to the Terms of Service" row — unchecked thakle step 1 e jete dibe na
   Widget _termsRow() => Padding(
         padding: const EdgeInsets.only(bottom: 18),
         child: Row(
@@ -222,9 +274,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(width: 6),
             const Text('I agree to the ', style: TextStyle(color: kTextMuted, fontSize: 13.5)),
             GestureDetector(
-              onTap: () {
-                // TODO(backend): open the Terms of Service page and record consent.
-              },
+              onTap: _openTermsSheet,
               child: const Text(
                 'Terms of Service',
                 style: TextStyle(color: kAuthBrand, fontSize: 13.5, fontWeight: FontWeight.w600),

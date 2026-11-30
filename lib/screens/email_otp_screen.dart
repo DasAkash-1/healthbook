@@ -6,12 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/email_otp_service.dart';
-import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
-import '../widgets/app_ui.dart';
+import '../widgets/auth_layout.dart';
 
-// Dark Indigo - White 6-digit Email OTP verification screen
+// 6-digit Email OTP verification screen — Register & Login er AuthShell style er sathe matched
 class EmailOtpScreen extends StatefulWidget {
   final String email;
   final String recipientName;
@@ -158,139 +157,126 @@ class _EmailOtpScreenState extends State<EmailOtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
+    return AuthShell(
+      onBack: () => Navigator.pop(context, false),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 12, 20, 26),
-            decoration: const BoxDecoration(
-              gradient: AppTheme.indigoHeader,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IosCircleButton(
-                  icon: CupertinoIcons.chevron_back,
-                  bgColor: Colors.white.withValues(alpha: 0.14),
-                  borderColor: Colors.white.withValues(alpha: 0.2),
-                  iconColor: Colors.white,
-                  size: 38,
-                  onTap: () => Navigator.pop(context, false),
-                ),
-                const SizedBox(height: 16),
-                const Icon(CupertinoIcons.mail_solid, color: Colors.white, size: 32),
-                const SizedBox(height: 10),
-                const Text(
-                  'Verify Your Email',
-                  style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Enter the 6-digit code sent to ${maskEmail(widget.email)}',
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 14),
-                ),
-              ],
-            ),
+          const Center(
+            child: Icon(CupertinoIcons.mail_solid, color: kAuthBrand, size: 38),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                if (kDebugMode && _debugCode != null)
-                  GestureDetector(
-                    onTap: () => _fillCode(_debugCode!),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        color: kCard,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: kIndigoDark, width: 1.4),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(CupertinoIcons.bolt_fill, color: kIndigoDark, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Debug OTP: $_debugCode (Tap to auto-fill)',
-                              style: const TextStyle(color: kIndigoDark, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: List.generate(6, (i) {
-                            return SizedBox(
-                              width: 44,
-                              height: 54,
-                              child: TextField(
-                                controller: _ctrls[i],
-                                focusNode: _nodes[i],
-                                textAlign: TextAlign.center,
-                                keyboardType: TextInputType.number,
-                                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                                decoration: const InputDecoration(
-                                  contentPadding: EdgeInsets.zero,
-                                  fillColor: kCanvas,
-                                ),
-                                onChanged: (v) => _onBoxChanged(i, v),
-                              ),
-                            );
-                          }),
-                        ),
-                        const SizedBox(height: 16),
-                        if (_error != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(
-                              _error!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: kTextDanger, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ElevatedButton(
-                          onPressed: _verifying ? null : _verify,
-                          style: ElevatedButton.styleFrom(backgroundColor: kIndigoDark),
-                          child: _verifying
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                                )
-                              : const Text('Verify & Continue'),
-                        ),
-                        const SizedBox(height: 12),
-                        Center(
-                          child: _secLeft > 0
-                              ? Text(
-                                  'Resend code in ${formatCountdown(_secLeft)}',
-                                  style: const TextStyle(color: kTextMuted, fontSize: 13.5),
-                                )
-                              : TextButton.icon(
-                                  onPressed: _sending ? null : () => _sendCode(),
-                                  icon: const Icon(CupertinoIcons.refresh, size: 17),
-                                  label: const Text('Resend Code'),
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
+          const SizedBox(height: 12),
+          const AuthHeading('Verify Your Email'),
+          const SizedBox(height: 6),
+          Text(
+            'Enter the 6-digit code sent to ${maskEmail(widget.email)}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: kTextMuted, fontSize: 13.5, height: 1.4),
+          ),
+          const SizedBox(height: 22),
+
+          // debug mode e EmailJS na thakle 1 tap e auto-fill korar banner
+          if (kDebugMode && _debugCode != null)
+            GestureDetector(
+              onTap: () => _fillCode(_debugCode!),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                margin: const EdgeInsets.only(bottom: 18),
+                decoration: BoxDecoration(
+                  color: kIndigoSoft,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: kAuthBrand.withValues(alpha: 0.35)),
                 ),
-              ],
+                child: Row(
+                  children: [
+                    const Icon(CupertinoIcons.bolt_fill, color: kAuthBrand, size: 17),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Debug OTP: $_debugCode (Tap to auto-fill)',
+                        style: const TextStyle(
+                          color: kIndigoDark,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(6, (i) {
+              return SizedBox(
+                width: 44,
+                height: 54,
+                child: TextField(
+                  controller: _ctrls[i],
+                  focusNode: _nodes[i],
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kTextDark),
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    contentPadding: EdgeInsets.zero,
+                    filled: true,
+                    fillColor: kAuthFieldFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: const BorderSide(color: kAuthBrand, width: 1.6),
+                    ),
+                  ),
+                  onChanged: (v) => _onBoxChanged(i, v),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 16),
+
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: kTextDanger, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+
+          AuthButton(
+            label: 'Verify & Continue',
+            loading: _verifying,
+            onPressed: _verify,
+          ),
+          const SizedBox(height: 14),
+
+          Center(
+            child: _secLeft > 0
+                ? Text(
+                    'Resend code in ${formatCountdown(_secLeft)}',
+                    style: const TextStyle(color: kTextMuted, fontSize: 13.5),
+                  )
+                : TextButton.icon(
+                    onPressed: _sending ? null : () => _sendCode(),
+                    icon: const Icon(CupertinoIcons.refresh, size: 17),
+                    label: const Text('Resend Code'),
+                  ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Code expires in 5 minutes.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: kTextMuted, fontSize: 12),
           ),
         ],
       ),

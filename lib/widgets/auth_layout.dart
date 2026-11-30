@@ -230,6 +230,15 @@ class AuthButton extends StatelessWidget {
 class AuthSocialRow extends StatelessWidget {
   const AuthSocialRow({super.key});
 
+  // social OAuth connect na thaka porjonto user ke clear message dekhabe
+  void _showSocialNotice(BuildContext context, String provider) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$provider sign-in is coming soon. Please use email & password.'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -244,6 +253,7 @@ class AuthSocialRow extends StatelessWidget {
               icon: const Icon(Icons.facebook, size: 28, color: Color(0xFF1877F2)),
               onTap: () {
                 // TODO(backend): Facebook sign-in (Firebase Auth) goes here.
+                _showSocialNotice(context, 'Facebook');
               },
             ),
             const SizedBox(width: 14),
@@ -255,6 +265,7 @@ class AuthSocialRow extends StatelessWidget {
               ),
               onTap: () {
                 // TODO(backend): Google sign-in (Firebase Auth) goes here.
+                _showSocialNotice(context, 'Google');
               },
             ),
             const SizedBox(width: 14),
@@ -263,6 +274,7 @@ class AuthSocialRow extends StatelessWidget {
               icon: const Icon(Icons.apple, size: 28, color: kInkBlack),
               onTap: () {
                 // TODO(backend): Apple sign-in (Firebase Auth) goes here.
+                _showSocialNotice(context, 'Apple');
               },
             ),
           ],

@@ -89,6 +89,12 @@ abstract class AuthService {
     required String newPassword,
   });
 
+  // forgot password flow: demo mode e OTP verify kore newPassword set korbe, live e Firebase email pathabe
+  Future<void> resetPassword({
+    required String email,
+    String? newPassword,
+  });
+
   Future<void> updateProfile({
     required String email,
     required UserProfile profile,
@@ -290,6 +296,23 @@ class FakeAuthService implements AuthService {
       throw AuthException('Incorrect current password.');
     }
     if (newPassword.trim().length < 6) {
+      throw AuthException('New password must be at least 6 characters.');
+    }
+    _accounts[key] = _Account(password: newPassword, user: account.user);
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    String? newPassword,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    final key = email.trim().toLowerCase();
+    final account = _accounts[key];
+    if (account == null) {
+      throw AuthException('No account found for this email.');
+    }
+    if (newPassword == null || newPassword.trim().length < 6) {
       throw AuthException('New password must be at least 6 characters.');
     }
     _accounts[key] = _Account(password: newPassword, user: account.user);
@@ -553,6 +576,18 @@ class FirebaseAuthService implements AuthService {
       );
       await user.reauthenticateWithCredential(cred);
       await user.updatePassword(newPassword);
+    } on fb.FirebaseAuthException catch (e) {
+      throw AuthException(_message(e));
+    }
+  }
+
+  @override
+  Future<void> resetPassword({
+    required String email,
+    String? newPassword,
+  }) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim().toLowerCase());
     } on fb.FirebaseAuthException catch (e) {
       throw AuthException(_message(e));
     }

@@ -8,6 +8,7 @@ import 'screens/register_screen.dart';
 import 'services/auth_service.dart' show kUseDemoMode;
 import 'splash_screen.dart';
 import 'theme/app_theme.dart';
+import 'utils/app_colors.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -137,11 +138,11 @@ class _IntroScreenState extends State<IntroScreen> {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: Color(0xFFF5F7FA),
+        systemNavigationBarColor: kCanvas,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7FA),
+        backgroundColor: kCanvas,
         body: SafeArea(
           child: Column(
             children: [
@@ -162,7 +163,7 @@ class _IntroScreenState extends State<IntroScreen> {
                         child: const Text(
                           'Skip',
                           style: TextStyle(
-                            color: Color(0xFF6B7280),
+                            color: kTextSub,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -212,12 +213,11 @@ class _IntroScreenState extends State<IntroScreen> {
                         width: 56,
                         height: 56,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1D5BD6),
+                          color: kPrimaryBlue,
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF1D5BD6)
-                                  .withValues(alpha: 0.35),
+                              color: kPrimaryBlue.withValues(alpha: 0.35),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -241,7 +241,7 @@ class _IntroScreenState extends State<IntroScreen> {
                       child: const Text(
                         'Already have an account? Log in',
                         style: TextStyle(
-                          color: Color(0xFF6B7280),
+                          color: kTextSub,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -291,7 +291,7 @@ class IntroComponent extends StatelessWidget {
             '$title\n$highlight',
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: Color(0xFF111827),
+              color: kTextDark,
               fontSize: 27,
               fontWeight: FontWeight.w800,
               height: 1.2,
@@ -309,7 +309,7 @@ class IntroComponent extends StatelessWidget {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              color: Color(0xFF6B7280),
+              color: kTextSub,
               fontSize: 14.5,
               fontWeight: FontWeight.w400,
               height: 1.45,
@@ -342,11 +342,11 @@ class NumberedPageIndicator extends StatelessWidget {
         final isActive = index == currentIndex;
         final size = isActive ? 28.0 : 22.0;
         final borderColor = isActive
-            ? const Color(0xFF1F2937)
-            : const Color(0xFF9CA3AF);
+            ? kInkBlack
+            : kTextMuted;
         final textColor = isActive
-            ? const Color(0xFF1F2937)
-            : const Color(0xFF9CA3AF);
+            ? kInkBlack
+            : kTextMuted;
 
         return GestureDetector(
           onTap: onPageSelected != null ? () => onPageSelected!(index) : null,
