@@ -251,7 +251,7 @@ class _DashboardTabState extends State<_DashboardTab> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           stops: [0.0, 0.28, 1.0],
-          colors: [Color(0xFFEEF4FF), kCard, kCard],
+          colors: [Color(0xFFF0F4FD), kCard, kCard],
         ),
       ),
       child: SafeArea(
@@ -463,9 +463,9 @@ class _DashboardTabState extends State<_DashboardTab> {
               borderRadius: BorderRadius.circular(32),
               boxShadow: [
                 BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.24),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
+                  color: kPrimaryBlue.withValues(alpha: 0.14),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
@@ -585,9 +585,9 @@ class _DashboardTabState extends State<_DashboardTab> {
             boxShadow: [
               if (featured)
                 BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.22),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
+                  color: kPrimaryBlue.withValues(alpha: 0.13),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
                 ),
             ],
           ),

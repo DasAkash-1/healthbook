@@ -432,9 +432,9 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                   borderRadius: BorderRadius.circular(26),
                   boxShadow: [
                     BoxShadow(
-                      color: kPrimaryBlue.withValues(alpha: 0.22),
-                      blurRadius: 22,
-                      offset: const Offset(0, 8),
+                      color: kPrimaryBlue.withValues(alpha: 0.14),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
                     ),
                   ],
                 ),

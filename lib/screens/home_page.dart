@@ -264,9 +264,9 @@ class _HomePageState extends State<HomePage> {
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
             BoxShadow(
-              color: kPrimaryBlue.withValues(alpha: 0.24),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
+              color: kPrimaryBlue.withValues(alpha: 0.14),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
@@ -647,8 +647,8 @@ class _HomePageState extends State<HomePage> {
       _ => null,
     };
     final Color shadowColor = switch (tone) {
-      _BentoTone.blue => kPrimaryBlue.withValues(alpha: 0.22),
-      _BentoTone.orange => kOrange.withValues(alpha: 0.24),
+      _BentoTone.blue => kPrimaryBlue.withValues(alpha: 0.13),
+      _BentoTone.orange => kOrange.withValues(alpha: 0.15),
       _BentoTone.black => kInkBlack.withValues(alpha: 0.16),
       _BentoTone.light => Colors.transparent,
     };

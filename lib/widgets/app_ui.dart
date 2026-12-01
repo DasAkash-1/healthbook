@@ -207,6 +207,7 @@ class DatePillStrip extends StatelessWidget {
           height: 86,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             itemCount: days.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, i) {
@@ -231,14 +232,6 @@ class DatePillStrip extends StatelessWidget {
                       color: sel ? Colors.transparent : kBorder.withValues(alpha: 0.85),
                       width: 1,
                     ),
-                    boxShadow: [
-                      if (sel)
-                        BoxShadow(
-                          color: accentColor.withValues(alpha: 0.28),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        ),
-                    ],
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -464,6 +457,7 @@ class _TimeSlotSliderState extends State<TimeSlotSlider> {
             child: ListView.separated(
               controller: _scrollCtrl,
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               itemCount: widget.items.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
@@ -499,14 +493,6 @@ class _TimeSlotSliderState extends State<TimeSlotSlider> {
                             color: sel ? widget.accentColor : kBorder,
                             width: sel ? 1.4 : 1,
                           ),
-                          boxShadow: [
-                            if (sel)
-                              BoxShadow(
-                                color: widget.accentColor.withValues(alpha: 0.22),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                          ],
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
