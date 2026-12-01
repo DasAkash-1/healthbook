@@ -5,6 +5,7 @@ import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
 import '../services/payment_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
@@ -12,7 +13,7 @@ import '../widgets/reason_dialog.dart';
 import 'doctor_directory_screen.dart';
 import 'payment_history_screen.dart';
 
-// patient er Black-Blue-White appointments screen (Obsidian upcoming + crisp white past)
+// Unified Patient Appointments screen (matches Home, Health & Profile headers)
 class MyAppointmentsScreen extends StatefulWidget {
   const MyAppointmentsScreen({super.key});
 
@@ -21,6 +22,11 @@ class MyAppointmentsScreen extends StatefulWidget {
 }
 
 class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
+  String _fmtAmPm(DateTime dt) {
+    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
   Future<void> _cancel(Appointment a) async {
     final user = authService.currentUser;
     if (user == null) return;
@@ -88,62 +94,86 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
     final now = DateTime.now();
     final upcoming = all.where((a) => a.isUpcomingAt(now)).toList();
     final past = all.where((a) => !a.isUpcomingAt(now)).toList();
+    final canPop = Navigator.canPop(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Appointments'),
-        actions: [
-          if (user != null)
+      backgroundColor: kCard,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Unified Page Header (shows < Back only when pushed from booking, otherwise matches tabs!)
             Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: IosCircleButton(
-                icon: CupertinoIcons.creditcard,
-                size: 38,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PaymentHistoryScreen(userId: user.id, isDoctor: false),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              child: Row(
+                children: [
+                  if (canPop) ...[
+                    IosCircleButton(
+                      icon: CupertinoIcons.chevron_back,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Text('Appointments', style: AppTheme.pageTitle()),
                   ),
-                ),
+                  if (user != null)
+                    IosCircleButton(
+                      icon: CupertinoIcons.creditcard,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PaymentHistoryScreen(userId: user.id, isDoctor: false),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-        ],
-      ),
-      body: all.isEmpty
-          ? EmptyStateBox(
-              icon: CupertinoIcons.calendar,
-              title: 'No appointments yet',
-              subtitle: 'Find a verified specialist and pick a 20-minute slot.',
-              actionLabel: 'Find a Doctor',
-              onAction: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const DoctorDirectoryScreen()),
-              ).then((_) {
-                if (mounted) setState(() {});
-              }),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-              children: [
-                if (upcoming.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      const Text('Upcoming', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      const SizedBox(width: 8),
-                      StatusPill(label: '${upcoming.length}', bg: kPrimaryBlueSoft, fg: kPrimaryBlue),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  for (final a in upcoming) _upcomingCard(a),
-                  const SizedBox(height: 14),
-                ],
-                if (past.isNotEmpty) ...[
-                  const Text('Past & Others', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  for (final a in past) _pastCard(a),
-                ],
-              ],
+
+            Expanded(
+              child: all.isEmpty
+                  ? EmptyStateBox(
+                      icon: CupertinoIcons.calendar,
+                      title: 'No appointments yet',
+                      subtitle: 'Find a verified specialist and pick a 20-minute slot.',
+                      actionLabel: 'Find a Doctor',
+                      onAction: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const DoctorDirectoryScreen()),
+                      ).then((_) {
+                        if (mounted) setState(() {});
+                      }),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
+                      children: [
+                        if (upcoming.isNotEmpty) ...[
+                          Row(
+                            children: [
+                              Text('Upcoming', style: AppTheme.sectionTitle()),
+                              const SizedBox(width: 8),
+                              StatusPill(
+                                label: '${upcoming.length}',
+                                bg: kPrimaryBlueSoft,
+                                fg: kPrimaryBlue,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          for (final a in upcoming) _upcomingCard(a),
+                          const SizedBox(height: 12),
+                        ],
+                        if (past.isNotEmpty) ...[
+                          Text('Past & Others', style: AppTheme.sectionTitle()),
+                          const SizedBox(height: 12),
+                          for (final a in past) _pastCard(a),
+                        ],
+                      ],
+                    ),
             ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -155,8 +185,15 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: kInkBlack,
-        borderRadius: BorderRadius.circular(24),
+        gradient: AppTheme.electricBlueGradient,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: kPrimaryBlue.withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +205,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
                   doc?.chamberAddress.isNotEmpty == true ? doc!.chamberAddress : 'Scheduled Visit',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
                 ),
               ),
               _statusPill(a.status, onDark: true),
@@ -177,62 +214,80 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              Text(formatDay(a.start),
-                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+              Text(
+                formatDay(a.start),
+                style: AppTheme.display(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
               const Spacer(),
-              Text('${two(a.start.hour)}:${two(a.start.minute)}',
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
+              Text(
+                _fmtAmPm(a.start),
+                style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(doc?.name ?? 'Doctor',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                    Text(
-                      '${doc?.specialty ?? ''}${a.visitType.isNotEmpty ? ' • ${a.visitType}' : ''}',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.68), fontSize: 12.5),
-                    ),
-                  ],
+          GlassSurface(
+            borderRadius: 18,
+            blur: 10,
+            tint: Colors.white.withValues(alpha: 0.18),
+            borderColor: Colors.white.withValues(alpha: 0.28),
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        doc?.name ?? 'Doctor',
+                        style: AppTheme.display(fontSize: 15.5, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                      Text(
+                        '${doc?.specialty ?? ''}${a.visitType.isNotEmpty ? ' • ${a.visitType}' : ''}',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.84), fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (a.isPaid)
-                StatusPill(
-                  label: 'Paid ${formatBdt(a.consultationFee)}',
-                  bg: kPrimaryBlue,
-                  fg: Colors.white,
-                ),
-            ],
+                if (a.isPaid)
+                  StatusPill(
+                    label: formatBdt(a.consultationFee),
+                    bg: kInkBlack,
+                    fg: Colors.white,
+                  ),
+              ],
+            ),
           ),
           if (a.transactionId.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text('Txn: ${a.transactionId} (${a.paymentMethod})',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 12)),
+            Text(
+              'Receipt: ${a.transactionId} (${a.paymentMethod})',
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
+            ),
           ],
           if (a.approvalNote.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Doctor note: ${a.approvalNote}',
-                style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 12.5)),
+            const SizedBox(height: 6),
+            Text(
+              'Doctor note: ${a.approvalNote}',
+              style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
           ],
           if (canCancel) ...[
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton(
+              child: ElevatedButton(
                 onPressed: () => _cancel(a),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.08),
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: kInkBlack,
                   minimumSize: const Size(0, 42),
                 ),
-                child: Text(a.status == AppointmentStatus.approved ? 'Cancel Appointment' : 'Cancel Request'),
+                child: Text(a.status == AppointmentStatus.approved
+                    ? 'Cancel Appointment'
+                    : 'Cancel Request'),
               ),
             ),
           ],
@@ -243,66 +298,72 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
 
   Widget _pastCard(Appointment a) {
     final doc = clinicStore.doctorById(a.doctorId);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCanvas,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: kBorder.withValues(alpha: 0.75)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 22),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(doc?.name ?? 'Doctor', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                        Text(
-                          '${doc?.specialty ?? ''} — ${formatDay(a.start)} • ${two(a.start.hour)}:${two(a.start.minute)}',
-                          style: const TextStyle(fontSize: 12.5, color: kTextSub),
-                        ),
-                      ],
+              ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(doc?.name ?? 'Doctor',
+                        style: AppTheme.display(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                    Text(
+                      '${doc?.specialty ?? ''} — ${formatDay(a.start)} • ${_fmtAmPm(a.start)}',
+                      style: const TextStyle(fontSize: 12.5, color: kTextSub),
                     ),
+                  ],
+                ),
+              ),
+              if (a.consultationFee > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(14)),
+                  child: Text(
+                    formatBdt(a.consultationFee),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
                   ),
-                  if (a.consultationFee > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                      decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(14)),
-                      child: Text(
-                        formatBdt(a.consultationFee),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: [
-                  _statusPill(a.status),
-                  if (a.isRefunded) const StatusPill(label: 'Refunded', bg: kOrangeSoft, fg: kOrange),
-                ],
-              ),
-              if (a.reason.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text('Reason: ${a.reason}', style: const TextStyle(fontSize: 12.5, color: kTextSub)),
-              ],
+                ),
             ],
           ),
-        ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: [
+              _statusPill(a.status),
+              if (a.isRefunded) const StatusPill(label: 'Refunded', bg: kOrangeSoft, fg: kOrange),
+            ],
+          ),
+          if (a.reason.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Reason: ${a.reason}', style: const TextStyle(fontSize: 12.5, color: kTextSub)),
+          ],
+        ],
       ),
     );
   }
 
   Widget _statusPill(AppointmentStatus s, {bool onDark = false}) {
     final (label, bg, fg) = switch (s) {
-      AppointmentStatus.pending => ('Pending', onDark ? Colors.white.withValues(alpha: 0.14) : kOrangeSoft, onDark ? Colors.white : kOrange),
+      AppointmentStatus.pending => (
+          'Pending',
+          onDark ? Colors.white.withValues(alpha: 0.22) : kOrangeSoft,
+          onDark ? Colors.white : kOrange,
+        ),
       AppointmentStatus.approved => ('Approved', kBgSuccess, kTextSuccess),
       AppointmentStatus.rejected => ('Rejected', kBgDanger, kTextDanger),
-      AppointmentStatus.cancelled => ('Cancelled', kCanvas, kTextMuted),
+      AppointmentStatus.cancelled => ('Cancelled', kCard, kTextMuted),
     };
     return StatusPill(label: label, bg: bg, fg: fg);
   }

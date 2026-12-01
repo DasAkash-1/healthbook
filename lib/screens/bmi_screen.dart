@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/bmi.dart';
 import '../widgets/app_ui.dart';
@@ -66,11 +67,11 @@ class _BmiScreenState extends State<BmiScreen> {
                   icon: CupertinoIcons.chevron_back,
                   onTap: () => Navigator.pop(context),
                 ),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Body Vitals & BMI',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, color: kTextDark),
+                    style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(width: 42),
@@ -87,9 +88,9 @@ class _BmiScreenState extends State<BmiScreen> {
               children: [
                 Text(
                   bmi != null ? bmi.value.toStringAsFixed(1) : '--',
-                  style: const TextStyle(
+                  style: AppTheme.display(
                     fontSize: 52,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: kTextDark,
                     letterSpacing: -1.5,
                   ),

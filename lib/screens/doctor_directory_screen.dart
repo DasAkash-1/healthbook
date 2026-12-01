@@ -9,7 +9,7 @@ import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
 import 'doctor_detail_screen.dart';
 
-// searchable specialist directory (Black-Blue-White theme + doctor portraits)
+// Unified Black - Electric Blue - White Specialist Directory
 class DoctorDirectoryScreen extends StatefulWidget {
   final String? initialSpecialty;
   const DoctorDirectoryScreen({super.key, this.initialSpecialty});
@@ -53,25 +53,25 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     final verifiedAll = clinicStore.doctors.where((d) => clinicStore.isVerified(d.id)).toList();
 
     return Scaffold(
+      backgroundColor: kCard,
       body: Container(
         decoration: const BoxDecoration(gradient: AppTheme.softBlueBackdrop),
         child: SafeArea(
           child: Column(
             children: [
-              // top iOS header
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                 child: Row(
                   children: [
                     IosCircleButton(
                       icon: CupertinoIcons.chevron_back,
                       onTap: () => Navigator.pop(context),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Specialists',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark),
+                        style: AppTheme.display(fontSize: 20, fontWeight: FontWeight.w700),
                       ),
                     ),
                     const SizedBox(width: 42),
@@ -79,12 +79,13 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 ),
               ),
 
-              // pill search bar with iOS search icon
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
                 child: TextField(
                   onChanged: (v) => setState(() => _query = v),
                   decoration: InputDecoration(
+                    filled: true,
+                    fillColor: kCard,
                     hintText: 'Search doctor or specialty',
                     prefixIcon: const Icon(CupertinoIcons.search, color: kInkBlack, size: 19),
                     suffixIcon: _query.isNotEmpty
@@ -109,7 +110,6 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 ),
               ),
 
-              // quick doctor avatar strip (reference right-screen style)
               if (verifiedAll.isNotEmpty) ...[
                 SizedBox(
                   height: 76,
@@ -166,18 +166,16 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
               ],
 
-              // All / Available segmented pill (Black active / White inactive)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: kCard,
+                    color: kCanvas,
                     borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: kBorder),
                   ),
                   child: Row(
                     children: [
@@ -189,7 +187,6 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
               ),
               const SizedBox(height: 10),
 
-              // specialty pills
               SizedBox(
                 height: 36,
                 child: ListView(
@@ -202,9 +199,8 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
 
-              // doctor cards with portraits
               Expanded(
                 child: doctors.isEmpty
                     ? EmptyStateBox(
@@ -221,7 +217,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                     : ListView.separated(
                         padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
                         itemCount: doctors.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        separatorBuilder: (_, _) => const SizedBox(height: 14),
                         itemBuilder: (_, i) => _doctorCard(doctors[i]),
                       ),
               ),
@@ -263,7 +259,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: sel ? kPrimaryBlue : kCard,
+              color: sel ? kPrimaryBlue : kCanvas,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: sel ? kPrimaryBlue : kBorder),
             ),
@@ -284,9 +280,14 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     final slots = verified ? _nextSlotsFor(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : null;
 
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: kCanvas,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: kBorder.withValues(alpha: 0.75)),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         onTap: verified
             ? () => Navigator.push(
                   context,
@@ -300,13 +301,12 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // same photo shown on card AND large on DoctorDetailScreen
               DoctorPortrait(
                 name: doc.name,
                 photoPath: doc.profilePhotoPath,
-                width: 78,
-                height: 92,
-                radius: 16,
+                width: 82,
+                height: 98,
+                radius: 18,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -318,7 +318,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                         Expanded(
                           child: Text(
                             doc.name,
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: kTextDark),
+                            style: AppTheme.display(fontSize: 16.5, fontWeight: FontWeight.w700),
                           ),
                         ),
                         if (verified)
@@ -361,7 +361,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: i == 0 ? kPrimaryBlue : kCanvas,
+                                      color: i == 0 ? kPrimaryBlue : kCard,
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
@@ -385,7 +385,8 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                               ),
                               child: Text(
                                 formatBdt(fee),
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                                style: const TextStyle(
+                                    color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
                               ),
                             ),
                         ],

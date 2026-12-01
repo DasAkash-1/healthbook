@@ -17,7 +17,7 @@ const int _kFirstHour = 8;
 const int _kLastHour = 16;
 const int _kTotalSlots = _kLastHour - _kFirstHour + 1;
 
-// Electric Blue + Frosted Glass Schedule & Fees Tab
+// Doctor Schedule & Fees Tab — uses the exact same DatePillStrip + TimeSlotSlider as Patient Booking!
 class DoctorScheduleTab extends StatefulWidget {
   final String doctorId;
   final VoidCallback onOpenNotifications;
@@ -35,13 +35,13 @@ class DoctorScheduleTab extends StatefulWidget {
 class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
   late final List<DateTime> _days;
   late DateTime _day;
+  int _selectedHourIdx = 1;
   double _defaultFee = 800;
 
   static const _months = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
   ];
-  static const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   @override
   void initState() {
@@ -51,6 +51,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
     _days = List.generate(kBookingWindowDays, (i) => start.add(Duration(days: i)));
     _day = _days.first;
     _inferDefaultFee();
+    _syncDefaultSelectedHour();
   }
 
   void _inferDefaultFee() {
@@ -63,6 +64,18 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
         }
       }
     }
+  }
+
+  void _syncDefaultSelectedHour() {
+    final now = DateTime.now();
+    for (int i = 0; i < _kTotalSlots; i++) {
+      final hr = DateTime(_day.year, _day.month, _day.day, _kFirstHour + i);
+      if (hr.isAfter(now)) {
+        _selectedHourIdx = i;
+        return;
+      }
+    }
+    _selectedHourIdx = 0;
   }
 
   bool _dayHasOpenSlot(DateTime d) {
@@ -350,11 +363,38 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
 
     int openCount = 0;
     int bookedCount = 0;
+    final hours = <DateTime>[];
+    final sliderItems = <TimeSlotItem>[];
+
     for (var h = _kFirstHour; h <= _kLastHour; h++) {
       final hr = DateTime(_day.year, _day.month, _day.day, h);
-      if (clinicStore.isHourOpen(widget.doctorId, hr)) openCount++;
-      if (clinicStore.isHourBooked(widget.doctorId, hr)) bookedCount++;
+      hours.add(hr);
+      final passed = !hr.isAfter(now);
+      final booked = clinicStore.isHourBooked(widget.doctorId, hr);
+      final open = clinicStore.isHourOpen(widget.doctorId, hr);
+      final fee = clinicStore.feeForSlot(widget.doctorId, hr);
+
+      if (open) openCount++;
+      if (booked) bookedCount++;
+
+      final (sub, dot, dimmed) = booked
+          ? ('Booked • ${formatBdt(fee ?? _defaultFee)}', kPrimaryBlue, false)
+          : (passed
+              ? ('Passed', kTextMuted, true)
+              : (open
+                  ? ('Open • ${formatBdt(fee ?? _defaultFee)}', kTextSuccess, false)
+                  : ('Closed • Tap below to open', kBorder, true)));
+
+      sliderItems.add(TimeSlotItem(
+        label: formatDoctorAmPm(hr),
+        sublabel: sub,
+        statusDotColor: dot,
+        dimmed: dimmed,
+      ));
     }
+
+    final safeIdx = _selectedHourIdx.clamp(0, hours.length - 1);
+    final selectedHour = hours[safeIdx];
 
     return Container(
       color: kCard,
@@ -368,8 +408,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Schedule',
-                          style: AppTheme.display(fontSize: 28, fontWeight: FontWeight.w700)),
+                      Text('Schedule', style: AppTheme.pageTitle()),
                       Text(
                         '${_months[_day.month - 1]} ${_day.year} • ${formatDay(_day)}',
                         style: const TextStyle(fontSize: 13, color: kTextSub, fontWeight: FontWeight.w500),
@@ -384,49 +423,37 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
             ),
             const SizedBox(height: 18),
 
-            // SIGNATURE HERO CARD: Electric Blue Gradient + Floating Frosted Glass 7-Day Dock
+            // Clean Compact Electric Blue Summary Card (Fee + Ring + Batch Controls)
             ClipRRect(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(26),
               child: Container(
                 decoration: BoxDecoration(
                   gradient: AppTheme.electricBlueGradient,
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(26),
                   boxShadow: [
                     BoxShadow(
-                      color: kPrimaryBlue.withValues(alpha: 0.24),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+                      color: kPrimaryBlue.withValues(alpha: 0.22),
+                      blurRadius: 22,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
                 child: Stack(
                   children: [
                     Positioned(
-                      right: -36,
-                      top: -36,
+                      right: -32,
+                      top: -32,
                       child: Container(
-                        width: 150,
-                        height: 150,
+                        width: 140,
+                        height: 140,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: Colors.white.withValues(alpha: 0.14),
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: -24,
-                      bottom: 24,
-                      child: Container(
-                        width: 110,
-                        height: 110,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.10),
-                        ),
-                      ),
-                    ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         children: [
                           Row(
@@ -467,9 +494,9 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '$bookedCount booked • Tap slots below to toggle',
+                                      '$bookedCount booked • ${formatDay(_day)}',
                                       style: TextStyle(
-                                          fontSize: 12.5, color: Colors.white.withValues(alpha: 0.85)),
+                                          fontSize: 12.5, color: Colors.white.withValues(alpha: 0.86)),
                                     ),
                                   ],
                                 ),
@@ -492,102 +519,36 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                             ],
                           ),
                           const SizedBox(height: 16),
-
-                          // FLOATING FROSTED DARK-GLASS 7-DAY SCHEDULE DOCK
-                          GlassSurface(
-                            borderRadius: 22,
-                            blur: 14,
-                            tint: kInkBlack.withValues(alpha: 0.34),
-                            borderColor: Colors.white.withValues(alpha: 0.24),
-                            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Select Day',
-                                          style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white.withValues(alpha: 0.8))),
-                                      const SizedBox(height: 7),
-                                      SizedBox(
-                                        height: 46,
-                                        child: ListView.separated(
-                                          scrollDirection: Axis.horizontal,
-                                          itemCount: _days.length,
-                                          separatorBuilder: (_, _) => const SizedBox(width: 7),
-                                          itemBuilder: (_, i) {
-                                            final d = _days[i];
-                                            final sel = _day == d;
-                                            final hasOpen = _dayHasOpenSlot(d);
-                                            return GestureDetector(
-                                              onTap: () => setState(() => _day = d),
-                                              child: Column(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  AnimatedContainer(
-                                                    duration: const Duration(milliseconds: 160),
-                                                    width: 34,
-                                                    height: 34,
-                                                    alignment: Alignment.center,
-                                                    decoration: BoxDecoration(
-                                                      shape: BoxShape.circle,
-                                                      color: sel ? kPrimaryBlue : Colors.white,
-                                                      border: sel
-                                                          ? Border.all(color: Colors.white, width: 1.6)
-                                                          : null,
-                                                    ),
-                                                    child: Text(
-                                                      '${d.day}',
-                                                      style: AppTheme.display(
-                                                        fontSize: 13.5,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: sel ? Colors.white : kInkBlack,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 3),
-                                                  Text(
-                                                    hasOpen ? '•' : _weekdays[d.weekday - 1],
-                                                    style: TextStyle(
-                                                      fontSize: hasOpen ? 8 : 9,
-                                                      height: 0.9,
-                                                      fontWeight: FontWeight.w700,
-                                                      color: hasOpen
-                                                          ? Colors.white
-                                                          : Colors.white.withValues(alpha: 0.65),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: _openFullDay,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: kInkBlack,
+                                    foregroundColor: Colors.white,
+                                    minimumSize: const Size(0, 42),
+                                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                                   ),
+                                  icon: const Icon(CupertinoIcons.plus_circle, size: 16),
+                                  label: const Text('Open Full Day'),
                                 ),
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: _showBulkActionsSheet,
-                                  child: Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: const BoxDecoration(
-                                      color: kInkBlack,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      CupertinoIcons.arrow_up_right,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: _closeFreeSlots,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: kInkBlack,
+                                    minimumSize: const Size(0, 42),
+                                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                                   ),
+                                  icon: const Icon(CupertinoIcons.minus_circle, size: 16),
+                                  label: const Text('Close Free'),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -596,242 +557,148 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 22),
 
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _openFullDay,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kInkBlack,
-                      minimumSize: const Size(0, 46),
-                      textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                    ),
-                    icon: const Icon(CupertinoIcons.plus_circle, size: 17),
-                    label: const Text('Open Full Day'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _closeFreeSlots,
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: kCanvas,
-                      minimumSize: const Size(0, 46),
-                      textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-                    ),
-                    icon: const Icon(CupertinoIcons.minus_circle, size: 17),
-                    label: const Text('Close Free'),
-                  ),
-                ),
-              ],
+            // EXACT SAME SHARED DATE PILL STRIP AS PATIENT BOOKING SCREEN
+            DatePillStrip(
+              days: _days,
+              selectedDay: _day,
+              title: 'Choose a Date',
+              subtitle: 'Manage daily consultation availability',
+              hasDot: _dayHasOpenSlot,
+              onSelected: (d) => setState(() {
+                _day = d;
+                _syncDefaultSelectedHour();
+              }),
             ),
             const SizedBox(height: 22),
 
-            _sectionHeader('Morning', '08:00 AM – 11:20 AM', CupertinoIcons.sun_max),
+            // EXACT SAME SHARED TIME SLOT SLIDER
+            Row(
+              children: [
+                Text('Select Time Slot', style: AppTheme.sectionTitle()),
+                const Spacer(),
+                const Text('08:00 AM – 04:00 PM', style: TextStyle(fontSize: 12, color: kTextMuted)),
+              ],
+            ),
             const SizedBox(height: 10),
-            _slotGrid([for (var h = _kFirstHour; h <= 11; h++) h], now),
-            const SizedBox(height: 22),
+            TimeSlotSlider(
+              items: sliderItems,
+              selectedIndex: safeIdx,
+              accentColor: kPrimaryBlue,
+              onChanged: (i) => setState(() => _selectedHourIdx = i),
+            ),
+            const SizedBox(height: 14),
 
-            _sectionHeader('Afternoon', '12:00 PM – 04:20 PM', CupertinoIcons.sunset),
-            const SizedBox(height: 10),
-            _slotGrid([for (var h = 12; h <= _kLastHour; h++) h], now),
+            // Focused Control Card for the Currently Selected Slot
+            _selectedSlotCard(selectedHour, now),
           ],
         ),
       ),
     );
   }
 
-  Widget _sectionHeader(String title, String range, IconData icon) => Row(
-        children: [
-          Icon(icon, size: 17, color: kInkBlack),
-          const SizedBox(width: 7),
-          Text(title, style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700)),
-          const Spacer(),
-          Text(range, style: const TextStyle(fontSize: 12, color: kTextMuted)),
-        ],
-      );
-
-  Widget _slotGrid(List<int> hours, DateTime now) => GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: hours.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          mainAxisExtent: 98,
-        ),
-        itemBuilder: (_, i) => _slotTile(DateTime(_day.year, _day.month, _day.day, hours[i]), now),
-      );
-
-  Widget _slotTile(DateTime hour, DateTime now) {
+  Widget _selectedSlotCard(DateTime hour, DateTime now) {
     final passed = !hour.isAfter(now);
     final booked = clinicStore.isHourBooked(widget.doctorId, hour);
     final open = clinicStore.isHourOpen(widget.doctorId, hour);
-    final fee = clinicStore.feeForSlot(widget.doctorId, hour);
+    final fee = clinicStore.feeForSlot(widget.doctorId, hour) ?? _defaultFee;
     final booking = booked ? _bookingForHour(hour) : null;
 
-    if (booked) {
-      final pName = booking?.patientName.isNotEmpty == true
-          ? booking!.patientName.split(' ').first
-          : 'Patient';
-      return GestureDetector(
-        onTap: booking != null ? () => _showBookedSheet(booking) : null,
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            gradient: AppTheme.electricBlueGradient,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: booked ? kPrimaryBlue : (open ? kPrimaryBlue.withValues(alpha: 0.45) : kBorder),
+          width: booked ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Text(formatDoctorAmPm(hour),
-                      style: AppTheme.display(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      formatSlot(hour),
+                      style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700),
                     ),
-                    child: const Text('Booked',
-                        style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(pName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 12.5, fontWeight: FontWeight.w600)),
-                  ),
-                  if (fee != null)
-                    Text(formatBdt(fee),
-                        style: AppTheme.display(fontSize: 13.5, fontWeight: FontWeight.w700, color: Colors.white)),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (passed) {
-      return Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: kCanvas.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: kBorder.withValues(alpha: 0.6)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(formatDoctorAmPm(hour),
-                style: AppTheme.display(fontSize: 14.5, fontWeight: FontWeight.w600, color: kTextMuted)),
-            const Text('Passed', style: TextStyle(color: kTextMuted, fontSize: 12)),
-          ],
-        ),
-      );
-    }
-
-    if (open) {
-      final displayFee = fee ?? _defaultFee;
-      return GestureDetector(
-        onTap: () => _toggleSlot(hour, false),
-        child: Container(
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: kCard,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: kPrimaryBlue, width: 1.6),
-            boxShadow: [
-              BoxShadow(
-                color: kPrimaryBlue.withValues(alpha: 0.08),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Text(formatDoctorAmPm(hour),
-                      style: AppTheme.display(fontSize: 15, fontWeight: FontWeight.w700)),
-                  const Spacer(),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(color: kTextSuccess, shape: BoxShape.circle),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => _editSingleSlotFee(hour, displayFee),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: kPrimaryBlueSoft, borderRadius: BorderRadius.circular(10)),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(formatBdt(displayFee),
-                              style: const TextStyle(color: kPrimaryBlue, fontSize: 12, fontWeight: FontWeight.w800)),
-                          const SizedBox(width: 4),
-                          const Icon(CupertinoIcons.square_pencil, size: 11.5, color: kPrimaryBlue),
-                        ],
-                      ),
+                    const SizedBox(height: 2),
+                    Text(
+                      booked
+                          ? 'Booked by ${booking?.patientName ?? 'Patient'}'
+                          : (passed
+                              ? 'This hour has already passed'
+                              : (open
+                                  ? 'Visible to patients • 20-min consultation'
+                                  : 'Hidden from patients right now')),
+                      style: const TextStyle(fontSize: 13, color: kTextSub),
                     ),
-                  ),
-                  const Spacer(),
-                  const Text('Open',
-                      style: TextStyle(color: kTextSuccess, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                ],
+                  ],
+                ),
+              ),
+              StatusPill(
+                label: booked
+                    ? 'Booked'
+                    : (passed ? 'Passed' : (open ? 'Open' : 'Closed')),
+                bg: booked
+                    ? kPrimaryBlueSoft
+                    : (passed ? kCanvas : (open ? kBgSuccess : kCanvas)),
+                fg: booked
+                    ? kPrimaryBlue
+                    : (passed ? kTextMuted : (open ? kTextSuccess : kTextSub)),
               ),
             ],
           ),
-        ),
-      );
-    }
-
-    return GestureDetector(
-      onTap: () => _toggleSlot(hour, true),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: kCanvas,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: kBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(formatDoctorAmPm(hour),
-                style: AppTheme.display(fontSize: 14.5, fontWeight: FontWeight.w700, color: kTextSub)),
-            const Row(
+          const SizedBox(height: 16),
+          if (booked && booking != null)
+            ElevatedButton(
+              onPressed: () => _showBookedSheet(booking),
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue, minimumSize: const Size(0, 46)),
+              child: const Text('View Patient & Visit Details'),
+            )
+          else if (!passed)
+            Row(
               children: [
-                Icon(CupertinoIcons.plus_circle, size: 14, color: kPrimaryBlue),
-                SizedBox(width: 5),
-                Text('Tap to open',
-                    style: TextStyle(color: kTextMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+                if (open) ...[
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _editSingleSlotFee(hour, fee),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
+                      icon: const Icon(CupertinoIcons.square_pencil, size: 15, color: kPrimaryBlue),
+                      label: Text('Fee ${formatBdt(fee)}'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _toggleSlot(hour, false),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kInkBlack,
+                        minimumSize: const Size(0, 46),
+                      ),
+                      child: const Text('Close Slot'),
+                    ),
+                  ),
+                ] else
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _toggleSlot(hour, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPrimaryBlue,
+                        minimumSize: const Size(0, 46),
+                      ),
+                      child: Text('Open Slot at ${formatBdt(_defaultFee)}'),
+                    ),
+                  ),
               ],
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

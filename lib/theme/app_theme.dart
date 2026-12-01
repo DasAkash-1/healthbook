@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 
-// puro app er crisp iOS-inspired Material 3 theme
-// Display highlights: Space Grotesk | Body & UI: Plus Jakarta Sans
+// Unified Healthbook Design System
+// Display titles & KPI highlights: Space Grotesk | Body, inputs & buttons: Plus Jakarta Sans
 class AppTheme {
   AppTheme._();
 
@@ -13,6 +13,7 @@ class AppTheme {
     colors: [kIndigoDark, kIndigoMid],
   );
 
+  // Flagship Electric Royal Blue gradient (used consistently across Patient & Doctor heroes)
   static const LinearGradient electricBlueGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -22,14 +23,14 @@ class AppTheme {
   static const LinearGradient softBlueBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.35, 1.0],
-    colors: [Color(0xFFE5ECFA), kCanvas, kCanvas],
+    stops: [0.0, 0.30, 1.0],
+    colors: [Color(0xFFEEF4FF), kCard, kCard],
   );
 
   static bool get _isFlutterTest =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
-  // Bold geometric display font (Space Grotesk) — hero titles, KPI numbers & highlights
+  // Bold geometric display font (Space Grotesk)
   static TextStyle display({
     double fontSize = 24,
     FontWeight fontWeight = FontWeight.w700,
@@ -55,6 +56,14 @@ class AppTheme {
       height: height,
     );
   }
+
+  // Unified page title across every main tab (Patient & Doctor)
+  static TextStyle pageTitle({Color color = kTextDark}) =>
+      display(fontSize: 27, fontWeight: FontWeight.w700, color: color, height: 1.15);
+
+  // Unified section heading across every screen
+  static TextStyle sectionTitle({Color color = kTextDark}) =>
+      display(fontSize: 17.5, fontWeight: FontWeight.w700, color: color, height: 1.2);
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
@@ -98,14 +107,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        titleTextStyle: TextStyle(
-          fontFamily: appFontFamily,
-          fontFamilyFallback: const ['.SF Pro Text', 'SF Pro Display', 'Roboto'],
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: kTextDark,
-          letterSpacing: -0.3,
-        ),
+        titleTextStyle: display(fontSize: 19, fontWeight: FontWeight.w700, color: kTextDark),
       ),
       cardTheme: CardThemeData(
         color: kCard,

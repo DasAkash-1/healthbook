@@ -4,8 +4,10 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 
+// asset, base64 data URI, network URL ar local file path theke ImageProvider banay
 ImageProvider? resolvePhotoProvider(String? photoPath) {
   final path = photoPath?.trim() ?? '';
   if (path.isEmpty) return null;
@@ -71,6 +73,437 @@ class GlassSurface extends StatelessWidget {
           ),
           child: child,
         ),
+      ),
+    );
+  }
+}
+
+// Data item for the reusable horizontal TimeSlotSlider
+
+// Unified iOS 7-Day Date Pill Strip (solid Electric Blue capsule + white circle on active day)
+// Used identically in both Patient booking & Doctor schedule screens
+class DatePillStrip extends StatelessWidget {
+  final List<DateTime> days;
+  final DateTime selectedDay;
+  final ValueChanged<DateTime> onSelected;
+  final String? title;
+  final String? subtitle;
+  final bool Function(DateTime day)? hasDot;
+  final Color accentColor;
+
+  const DatePillStrip({
+    super.key,
+    required this.days,
+    required this.selectedDay,
+    required this.onSelected,
+    this.title,
+    this.subtitle,
+    this.hasDot,
+    this.accentColor = kPrimaryBlue,
+  });
+
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeText =
+        '${_months[selectedDay.month - 1]} ${selectedDay.day.toString().padLeft(2, '0')}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title!, style: AppTheme.sectionTitle()),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(fontSize: 12.5, color: kTextSub),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: kBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(CupertinoIcons.calendar, size: 14, color: accentColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      badgeText,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: kTextDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        SizedBox(
+          height: 86,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: days.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final d = days[i];
+              final sel = _sameDay(d, selectedDay);
+              final showDot = hasDot?.call(d) ?? false;
+
+              return GestureDetector(
+                onTap: () => onSelected(d),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  width: 56,
+                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+                  decoration: BoxDecoration(
+                    color: sel ? accentColor : kCanvas,
+                    gradient: sel && accentColor == kPrimaryBlue
+                        ? AppTheme.electricBlueGradient
+                        : null,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: sel ? Colors.transparent : kBorder.withValues(alpha: 0.85),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      if (sel)
+                        BoxShadow(
+                          color: accentColor.withValues(alpha: 0.28),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        _weekdays[d.weekday - 1],
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                          color: sel ? Colors.white : kTextSub,
+                        ),
+                      ),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: sel ? Colors.white : Colors.transparent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '${d.day}',
+                              style: AppTheme.display(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: sel ? kInkBlack : kTextDark,
+                                height: 1.0,
+                              ),
+                            ),
+                            if (showDot) ...[
+                              const SizedBox(height: 2),
+                              Container(
+                                width: 4,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class TimeSlotItem {
+  final String label; // e.g. "09:00 AM"
+  final String? sublabel; // e.g. "20 min • ৳800" or "Open"
+  final Color? statusDotColor; // optional dot on pill (green/blue/orange/grey)
+  final bool dimmed; // true for passed/closed slots
+
+  const TimeSlotItem({
+    required this.label,
+    this.sublabel,
+    this.statusDotColor,
+    this.dimmed = false,
+  });
+}
+
+// Interactive iOS Time Slot Slider:
+// Stepped "<  09:00 AM  >" readout + smooth horizontal scrollable pill slider with tactile tick bar
+class TimeSlotSlider extends StatefulWidget {
+  final List<TimeSlotItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final Color accentColor;
+  final String emptyMessage;
+
+  const TimeSlotSlider({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onChanged,
+    this.accentColor = kPrimaryBlue,
+    this.emptyMessage = 'No open time slots on this date.',
+  });
+
+  @override
+  State<TimeSlotSlider> createState() => _TimeSlotSliderState();
+}
+
+class _TimeSlotSliderState extends State<TimeSlotSlider> {
+  final ScrollController _scrollCtrl = ScrollController();
+  static const double _pillExtent = 104.0;
+
+  @override
+  void didUpdateWidget(covariant TimeSlotSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex) {
+      _scrollToIndex(widget.selectedIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _scrollToIndex(int index) {
+    if (!_scrollCtrl.hasClients || widget.items.isEmpty) return;
+    final target = (index * _pillExtent - 96).clamp(
+      0.0,
+      _scrollCtrl.position.maxScrollExtent,
+    );
+    _scrollCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _step(int delta) {
+    if (widget.items.isEmpty) return;
+    final next = (widget.selectedIndex + delta).clamp(0, widget.items.length - 1);
+    if (next != widget.selectedIndex) {
+      widget.onChanged(next);
+      _scrollToIndex(next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.items.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+        decoration: BoxDecoration(
+          color: kCanvas,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: kBorder),
+        ),
+        child: Text(
+          widget.emptyMessage,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: kTextSub, fontSize: 13.5, fontWeight: FontWeight.w500),
+        ),
+      );
+    }
+
+    final safeIdx = widget.selectedIndex.clamp(0, widget.items.length - 1);
+    final current = widget.items[safeIdx];
+    final canPrev = safeIdx > 0;
+    final canNext = safeIdx < widget.items.length - 1;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: kCanvas,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: kBorder.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        children: [
+          // Top Stepped Readout: <   [ 09:00 AM ]   >
+          Row(
+            children: [
+              IosCircleButton(
+                icon: CupertinoIcons.chevron_left,
+                size: 36,
+                iconColor: canPrev ? kInkBlack : kTextMuted.withValues(alpha: 0.4),
+                onTap: canPrev ? () => _step(-1) : null,
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: kCard,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: kBorder),
+                      ),
+                      child: Text(
+                        current.label,
+                        style: AppTheme.display(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          color: kTextDark,
+                        ),
+                      ),
+                    ),
+                    if (current.sublabel != null && current.sublabel!.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        current.sublabel!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: widget.accentColor,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IosCircleButton(
+                icon: CupertinoIcons.chevron_right,
+                size: 36,
+                iconColor: canNext ? kInkBlack : kTextMuted.withValues(alpha: 0.4),
+                onTap: canNext ? () => _step(1) : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Smooth Horizontal Pill Slider with subtle ruler ticks
+          SizedBox(
+            height: 52,
+            child: ListView.separated(
+              controller: _scrollCtrl,
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final item = widget.items[i];
+                final sel = i == safeIdx;
+                return GestureDetector(
+                  onTap: () {
+                    widget.onChanged(i);
+                    _scrollToIndex(i);
+                  },
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Subtle vertical tick above each slot
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        width: sel ? 18 : 2,
+                        height: sel ? 3 : 6,
+                        decoration: BoxDecoration(
+                          color: sel ? widget.accentColor : kBorder,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 170),
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: sel ? widget.accentColor : kCard,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: sel ? widget.accentColor : kBorder,
+                            width: sel ? 1.4 : 1,
+                          ),
+                          boxShadow: [
+                            if (sel)
+                              BoxShadow(
+                                color: widget.accentColor.withValues(alpha: 0.22),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (item.statusDotColor != null) ...[
+                              Container(
+                                width: 6.5,
+                                height: 6.5,
+                                decoration: BoxDecoration(
+                                  color: sel ? Colors.white : item.statusDotColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              item.label,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                                color: sel
+                                    ? Colors.white
+                                    : (item.dimmed ? kTextMuted : kTextDark),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -254,6 +687,7 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+// Unified section title (Space Grotesk) + right action link
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? actionLabel;
@@ -272,15 +706,7 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: kTextDark,
-            letterSpacing: -0.3,
-          ),
-        ),
+        Text(title, style: AppTheme.sectionTitle()),
         const Spacer(),
         if (actionLabel != null && onAction != null)
           GestureDetector(
@@ -299,7 +725,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-// Apple iOS frosted-glass floating capsule bottom navigation bar
+// Unified Apple iOS frosted-glass floating capsule bottom navigation bar (same dark glass + electric blue everywhere!)
 class FloatingIosNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -342,8 +768,8 @@ class FloatingIosNavBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
                   color: darkPill
-                      ? kInkBlack.withValues(alpha: 0.88)
-                      : kCard.withValues(alpha: 0.88),
+                      ? kInkBlack.withValues(alpha: 0.90)
+                      : kCard.withValues(alpha: 0.90),
                   borderRadius: BorderRadius.circular(36),
                   border: Border.all(
                     color: darkPill ? Colors.white.withValues(alpha: 0.12) : kBorder,
@@ -440,11 +866,7 @@ class EmptyStateBox extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w800,
-                    color: kTextDark,
-                  ),
+                  style: AppTheme.display(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(

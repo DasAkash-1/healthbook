@@ -10,6 +10,7 @@ import '../services/medical_history_store.dart';
 import '../services/payment_service.dart';
 import '../services/prescription_store.dart';
 import '../services/reminder_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/bmi.dart';
 import '../utils/formatters.dart';
@@ -27,7 +28,7 @@ import 'payment_history_screen.dart';
 import 'prescriptions_screen.dart';
 import 'test_results_screen.dart';
 
-// patient er main app shell: Home (Black-Blue-White), Records (Orange-White), Visits, Profile
+// Unified Patient Shell: Home (Electric Blue/Black/White), Health (Orange/White), Visits, Profile
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -37,7 +38,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _tab = 0;
-  int _dayIdx = 0;
 
   @override
   void initState() {
@@ -55,6 +55,11 @@ class _HomePageState extends State<HomePage> {
 
   String _emailOf(AppUser u) => u.email.isNotEmpty ? u.email : u.id;
 
+  String _fmtAmPm(DateTime dt) {
+    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
   Future<void> _open(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     if (mounted) setState(() {});
@@ -62,7 +67,7 @@ class _HomePageState extends State<HomePage> {
     if (id != null) reminderService.refreshFor(id);
   }
 
-  // ---------------- HOME TAB (BLACK - BLUE - WHITE) ----------------
+  // ---------------- HOME TAB (BALANCED, CLEAN, UNIFIED WITH DOCTOR DASHBOARD) ----------------
 
   Widget _homeTab() {
     final user = authService.currentUser;
@@ -80,411 +85,613 @@ class _HomePageState extends State<HomePage> {
       bmi = calculateBmi(heightCm: history!.heightCm!, weightKg: history.weightKg!);
     }
 
-    final today = DateTime.now();
-    final days = List.generate(7, (i) => DateTime(today.year, today.month, today.day + i));
-    const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final firstName = (user?.name.trim().isNotEmpty == true)
+        ? user!.name.trim().split(RegExp(r'\s+')).first
+        : 'there';
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
-        children: [
-          // clean iOS header row (Avatar + Name + bare hairline Search & Receipts buttons)
-          Row(
-            children: [
-              GestureDetector(
-                onTap: () => setState(() => _tab = 3),
-                child: ProfileAvatar(name: user?.name ?? 'P', photoPath: user?.profilePhotoPath, radius: 23),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user?.name ?? 'Patient',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kTextDark),
-                    ),
-                    Text(
-                      user?.gender?.isNotEmpty == true ? '${user!.gender} • Patient' : 'Healthbook Hub',
-                      style: const TextStyle(fontSize: 12.5, color: kTextSub),
-                    ),
-                  ],
+    return Container(
+      decoration: const BoxDecoration(gradient: AppTheme.softBlueBackdrop),
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
+          children: [
+            // Clean iOS Header: Bold Space Grotesk greeting on left, Search + Avatar on right
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hi, $firstName',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.pageTitle(),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        user?.email.isNotEmpty == true ? user!.email : 'Your digital health hub',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, color: kTextSub),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 10),
+                IosCircleButton(
+                  icon: CupertinoIcons.search,
+                  onTap: () => _open(const DoctorDirectoryScreen()),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setState(() => _tab = 3),
+                  child: ProfileAvatar(
+                    name: user?.name ?? 'P',
+                    photoPath: user?.profilePhotoPath,
+                    radius: 22,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            // Upcoming Appointment Section (Electric Blue Stadium Pill — matches Doctor Portal!)
+            SectionHeader(
+              title: 'Upcoming Visit',
+              actionLabel: 'See all',
+              onAction: () => setState(() => _tab = 2),
+            ),
+            const SizedBox(height: 12),
+            _upcomingStadiumCard(next, nextDoc),
+            const SizedBox(height: 22),
+
+            // Quick Actions 2x2 Bento Grid (Electric Blue, Jet Black, Soft Ice & Clinical Orange!)
+            SectionHeader(
+              title: 'Quick Access',
+              actionLabel: 'All records',
+              onAction: () => setState(() => _tab = 1),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _bentoTile(
+                    value: two(doctors.length),
+                    unit: 'Verified',
+                    title: 'Doctors',
+                    sub: 'Book a specialist',
+                    tone: _BentoTone.blue,
+                    onTap: () => _open(const DoctorDirectoryScreen()),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _bentoTile(
+                    value: two(meds.length),
+                    unit: 'Active',
+                    title: 'Medicines',
+                    sub: 'Prescriptions & doses',
+                    tone: _BentoTone.black,
+                    onTap: () => _open(PrescriptionsScreen(patientId: pid)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _bentoTile(
+                    value: '$uploaded/${tests.length}',
+                    unit: 'Reports',
+                    title: 'Lab Tests',
+                    sub: 'Diagnostic results',
+                    tone: _BentoTone.light,
+                    onTap: () => _open(TestResultsScreen(patientId: pid)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _bentoTile(
+                    value: bmi != null ? bmi.value.toStringAsFixed(1) : '--',
+                    unit: bmi != null ? bmi.categoryLabel : 'BMI',
+                    title: 'Body Vitals',
+                    sub: 'Measure health score',
+                    tone: _BentoTone.orange,
+                    onTap: () => _open(const BmiScreen()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Top Doctors Showcase (large portrait cards + frosted glass bottom overlay!)
+            SectionHeader(
+              title: 'Top Doctors',
+              actionLabel: 'See all',
+              onAction: () => _open(const DoctorDirectoryScreen()),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 224,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: doctors.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
+                itemBuilder: (_, i) => _topDoctorCard(doctors[i]),
               ),
-              IosCircleButton(
-                icon: CupertinoIcons.search,
-                onTap: () => _open(const DoctorDirectoryScreen()),
-              ),
-              const SizedBox(width: 8),
-              IosCircleButton(
-                icon: CupertinoIcons.creditcard,
-                onTap: () => _open(PaymentHistoryScreen(userId: pid, isDoctor: false)),
-              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Bigger, richer Upcoming Visit hero card (matches doctor profile.jpeg middle-phone depth!)
+  Widget _upcomingStadiumCard(Appointment? next, Doctor? doc) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => next == null
+              ? _open(const DoctorDirectoryScreen())
+              : setState(() => _tab = 2),
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: AppTheme.electricBlueGradient,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: kPrimaryBlue.withValues(alpha: 0.24),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -24,
+                  top: -34,
+                  child: Container(
+                    width: 130,
+                    height: 130,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.13),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: -20,
+                  bottom: -36,
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
+                ),
+                if (next != null)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: ProfileAvatar(
+                              name: doc?.name ?? 'Dr',
+                              photoPath: doc?.profilePhotoPath,
+                              radius: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  doc?.name ?? 'Your Doctor',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.display(
+                                    fontSize: 18.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  doc?.specialty ?? 'Scheduled Consultation',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          GlassSurface(
+                            borderRadius: 16,
+                            blur: 10,
+                            tint: Colors.white.withValues(alpha: 0.22),
+                            borderColor: Colors.white.withValues(alpha: 0.34),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            child: Text(
+                              next.status == AppointmentStatus.approved ? 'Confirmed' : 'Pending',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      GlassSurface(
+                        borderRadius: 18,
+                        blur: 12,
+                        tint: kInkBlack.withValues(alpha: 0.26),
+                        borderColor: Colors.white.withValues(alpha: 0.22),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        child: Row(
+                          children: [
+                            const Icon(CupertinoIcons.calendar, size: 15, color: Colors.white),
+                            const SizedBox(width: 7),
+                            Text(
+                              formatDay(next.start),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const Spacer(),
+                            const Icon(CupertinoIcons.clock, size: 15, color: Colors.white),
+                            const SizedBox(width: 6),
+                            Text(
+                              _fmtAmPm(next.start),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => setState(() => _tab = 2),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: kInkBlack,
+                            minimumSize: const Size(0, 44),
+                          ),
+                          child: const Text('View Appointment Details'),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          GlassSurface(
+                            borderRadius: 18,
+                            blur: 10,
+                            tint: Colors.white.withValues(alpha: 0.22),
+                            borderColor: Colors.white.withValues(alpha: 0.35),
+                            padding: const EdgeInsets.all(12),
+                            child: const Icon(CupertinoIcons.calendar_badge_plus,
+                                color: Colors.white, size: 24),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Book your next visit',
+                                  style: AppTheme.display(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Pick a verified specialist & 20-minute slot',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.86),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => _open(const DoctorDirectoryScreen()),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: kInkBlack,
+                            minimumSize: const Size(0, 44),
+                          ),
+                          child: const Text('Find a Specialist'),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bentoTile({
+    required String value,
+    required String unit,
+    required String title,
+    required String sub,
+    required _BentoTone tone,
+    required VoidCallback onTap,
+  }) {
+    final isLight = tone == _BentoTone.light;
+    final Gradient? grad = switch (tone) {
+      _BentoTone.blue => AppTheme.electricBlueGradient,
+      _BentoTone.orange => const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFF7B39), kOrange],
+        ),
+      _ => null,
+    };
+    final Color? solidBg = switch (tone) {
+      _BentoTone.black => kInkBlack,
+      _BentoTone.light => kCanvas,
+      _ => null,
+    };
+    final Color shadowColor = switch (tone) {
+      _BentoTone.blue => kPrimaryBlue.withValues(alpha: 0.22),
+      _BentoTone.orange => kOrange.withValues(alpha: 0.24),
+      _BentoTone.black => kInkBlack.withValues(alpha: 0.16),
+      _BentoTone.light => Colors.transparent,
+    };
+    final Color arrowBg = switch (tone) {
+      _BentoTone.blue => Colors.white,
+      _BentoTone.orange => Colors.white,
+      _BentoTone.black => Colors.white.withValues(alpha: 0.15),
+      _BentoTone.light => kPrimaryBlueSoft,
+    };
+    final Color arrowFg = switch (tone) {
+      _BentoTone.blue => kInkBlack,
+      _BentoTone.orange => kOrange,
+      _BentoTone.black => Colors.white,
+      _BentoTone.light => kPrimaryBlue,
+    };
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: solidBg,
+            gradient: grad,
+            borderRadius: BorderRadius.circular(24),
+            border: isLight ? Border.all(color: kBorder.withValues(alpha: 0.75)) : null,
+            boxShadow: [
+              if (!isLight)
+                BoxShadow(
+                  color: shadowColor,
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
             ],
           ),
-          const SizedBox(height: 18),
-
-          // bold flat iOS quick action bar (no solid colored boxes behind icons!)
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _quickTile(CupertinoIcons.person_2_fill, 'Doctors', kPrimaryBlue,
-                  () => _open(const DoctorDirectoryScreen())),
-              const SizedBox(width: 10),
-              _quickTile(CupertinoIcons.capsule_fill, 'Meds', kOrange,
-                  () => _open(PrescriptionsScreen(patientId: pid))),
-              const SizedBox(width: 10),
-              _quickTile(CupertinoIcons.lab_flask_solid, 'Tests', kInkBlack,
-                  () => _open(TestResultsScreen(patientId: pid))),
-              const SizedBox(width: 10),
-              _quickTile(CupertinoIcons.heart_fill, 'Vitals', kOrange,
-                  () => _open(const BmiScreen())),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          // Obsidian Black upcoming appointment banner (Black - Blue - White signature)
-          if (next != null)
-            _upcomingDarkCard(next, nextDoc)
-          else
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: kInkBlack,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Row(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'VERIFIED SPECIALISTS',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            fontSize: 11,
+                          value,
+                          style: AppTheme.display(
+                            fontSize: 25,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
+                            color: isLight ? kTextDark : Colors.white,
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          'Book your next doctor visit anytime',
-                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.2),
-                        ),
-                        const SizedBox(height: 14),
-                        ElevatedButton(
-                          onPressed: () => _open(const DoctorDirectoryScreen()),
-                          style: ElevatedButton.styleFrom(minimumSize: const Size(0, 42)),
-                          child: const Text('Find a Doctor'),
+                        Text(
+                          unit,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: isLight ? kTextMuted : Colors.white.withValues(alpha: 0.82),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Icon(CupertinoIcons.calendar_today, color: Colors.white, size: 38),
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: arrowBg, shape: BoxShape.circle),
+                    child: Icon(CupertinoIcons.arrow_up_right, size: 16, color: arrowFg),
+                  ),
                 ],
               ),
-            ),
-          const SizedBox(height: 20),
-
-          // 7-day tall pill calendar strip (matching Doctor Profile calendar style)
-          SectionHeader(
-            title: 'Today, ${formatDay(days[_dayIdx])}',
-            actionLabel: 'All visits',
-            onAction: () => setState(() => _tab = 2),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 76,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: days.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 9),
-              itemBuilder: (_, i) {
-                final d = days[i];
-                final sel = _dayIdx == i;
-                return GestureDetector(
-                  onTap: () => setState(() => _dayIdx = i),
-                  child: Container(
-                    width: 54,
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    decoration: BoxDecoration(
-                      color: kCard,
-                      borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: sel ? kPrimaryBlue : kBorder, width: sel ? 1.5 : 1),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          wd[d.weekday - 1],
-                          style: TextStyle(fontSize: 11.5, color: sel ? kTextDark : kTextSub, fontWeight: FontWeight.w600),
-                        ),
-                        Container(
-                          width: 32,
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: sel ? kPrimaryBlue : Colors.transparent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${d.day}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: sel ? Colors.white : kTextDark,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Top Specialists horizontal cards (showing real doctor portraits!)
-          SectionHeader(
-            title: 'Doctors',
-            actionLabel: 'See all',
-            onAction: () => _open(const DoctorDirectoryScreen()),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 196,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: doctors.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (_, i) {
-                final doc = doctors[i];
-                return SizedBox(
-                  width: 164,
-                  child: Card(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(22),
-                      onTap: () => _open(DoctorDetailScreen(doctor: doc)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            DoctorPortrait(
-                              name: doc.name,
-                              photoPath: doc.profilePhotoPath,
-                              width: double.infinity,
-                              height: 106,
-                              radius: 16,
-                            ),
-                            const SizedBox(height: 9),
-                            Text(
-                              doc.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: kTextDark),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              doc.specialty,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, color: kPrimaryBlue, fontWeight: FontWeight.w600),
-                            ),
-                            const Spacer(),
-                            Row(
-                              children: [
-                                Text(
-                                  doc.yearsOfExperience > 0 ? '${doc.yearsOfExperience} yr+' : 'Verified',
-                                  style: const TextStyle(fontSize: 11.5, color: kTextMuted, fontWeight: FontWeight.w600),
-                                ),
-                                const Spacer(),
-                                const Icon(CupertinoIcons.chevron_right, size: 14, color: kInkBlack),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Clean Orange-White Health Summary Preview (bridging smoothly to Vitals & Records)
-          SectionHeader(
-            title: 'Health Snapshot',
-            actionLabel: 'Records',
-            actionColor: kOrange,
-            onAction: () => setState(() => _tab = 1),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _metricCard(
-                  icon: CupertinoIcons.heart_fill,
-                  label: 'BMI Score',
-                  value: bmi != null ? bmi.value.toStringAsFixed(1) : '--',
-                  sub: bmi?.categoryLabel ?? 'Tap to measure',
-                  onTap: () => _open(const BmiScreen()),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _metricCard(
-                  icon: CupertinoIcons.capsule_fill,
-                  label: 'Care Plan',
-                  value: '${meds.length}',
-                  sub: '$uploaded/${tests.length} lab reports',
-                  onTap: () => _open(PrescriptionsScreen(patientId: pid)),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // bare bold iOS icon on crisp white hairline tile (no colored icon box!)
-  Widget _quickTile(IconData icon, String label, Color accent, VoidCallback onTap) {
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: kCard,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: kBorder),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 23, color: accent),
-              const SizedBox(height: 7),
+              const SizedBox(height: 16),
               Text(
-                label,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kTextDark),
+                title,
+                style: AppTheme.display(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: isLight ? kTextDark : Colors.white,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sub,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _metricCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required String sub,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSub)),
-                  const Spacer(),
-                  Icon(icon, size: 18, color: kOrange),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: kTextDark)),
-              const SizedBox(height: 2),
-              Text(sub, style: const TextStyle(fontSize: 12, color: kOrange, fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _upcomingDarkCard(Appointment next, Doctor? doc) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(24)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  doc?.chamberAddress.isNotEmpty == true ? doc!.chamberAddress : 'Upcoming Appointment',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: isLight ? kTextSub : Colors.white.withValues(alpha: 0.84),
                 ),
               ),
-              if (next.isPaid) const StatusPill(label: 'Paid', bg: kPrimaryBlue, fg: Colors.white),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text(formatDay(next.start),
-                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
-              const Spacer(),
-              Text('${two(next.start.hour)}:${two(next.start.minute)}',
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+      ),
+    );
+  }
+
+  // Portrait card with frosted-glass bottom bar (inspired by image_9ac6f5.png!)
+  Widget _topDoctorCard(Doctor doc) {
+    final img = resolvePhotoProvider(doc.profilePhotoPath);
+    return GestureDetector(
+      onTap: () => _open(DoctorDetailScreen(doctor: doc)),
+      child: Container(
+        width: 176,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF0FC),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: kBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (img != null)
+              Image(image: img, fit: BoxFit.cover, alignment: Alignment.topCenter)
+            else
+              Center(
+                child: Text(
+                  doc.name.isNotEmpty ? doc.name[0] : 'D',
+                  style: AppTheme.display(fontSize: 36, fontWeight: FontWeight.w700),
+                ),
+              ),
+
+            // Top-left verified rating badge
+            Positioned(
+              left: 10,
+              top: 10,
+              child: GlassSurface(
+                borderRadius: 16,
+                blur: 10,
+                tint: Colors.white.withValues(alpha: 0.85),
+                borderColor: Colors.white.withValues(alpha: 0.6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(doc?.name ?? 'Your Doctor',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                    Text(doc?.specialty ?? '',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12.5)),
+                    Icon(CupertinoIcons.star_fill, size: 11, color: Color(0xFFF59E0B)),
+                    SizedBox(width: 4),
+                    Text(
+                      '4.9',
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w800, color: kTextDark),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => setState(() => _tab = 2),
-              style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('View Visit${next.consultationFee > 0 ? ' • ${formatBdt(next.consultationFee)}' : ''}'),
-                  const Icon(CupertinoIcons.chevron_right, size: 17),
-                ],
+            ),
+
+            // Bottom Frosted-Glass Doctor Info Strip
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 8,
+              child: GlassSurface(
+                borderRadius: 18,
+                blur: 14,
+                tint: kInkBlack.withValues(alpha: 0.62),
+                borderColor: Colors.white.withValues(alpha: 0.24),
+                padding: const EdgeInsets.fromLTRB(11, 9, 9, 9),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            doc.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.display(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            doc.specialty,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.82),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: const BoxDecoration(
+                        color: kPrimaryBlue,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(CupertinoIcons.arrow_up_right,
+                          size: 14, color: Colors.white),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  // ---------------- RECORDS TAB (ORANGE - WHITE HEALTH PROFILE) ----------------
+  // ---------------- HEALTH RECORDS TAB (ORANGE - WHITE + UNIFIED PAGE TITLE) ----------------
 
   Widget _recordsTab() {
     final pid = authService.currentUser?.id ?? '';
@@ -503,81 +710,98 @@ class _HomePageState extends State<HomePage> {
       color: kWarmCanvas,
       child: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
           children: [
-            const Text(
-              'Health Records',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: kTextDark, letterSpacing: -0.5),
-            ),
+            Text('Health Records', style: AppTheme.pageTitle()),
             const SizedBox(height: 4),
             const Text(
               'Your vitals, prescriptions, lab reports, and medical summary.',
               style: TextStyle(color: kTextSub, fontSize: 13.5),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
-            // Orange-White clinical insight banner (matching orange-white screen idea.jpeg!)
+            // Clinical Orange summary banner
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               decoration: BoxDecoration(
                 color: kOrange,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(22),
               ),
               child: Row(
                 children: [
-                  const Icon(CupertinoIcons.heart_circle_fill, color: Colors.white, size: 26),
+                  const Icon(CupertinoIcons.heart_circle_fill, color: Colors.white, size: 28),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       bmi != null
                           ? 'BMI ${bmi.value.toStringAsFixed(1)} (${bmi.categoryLabel}) • $meds active medicine(s)'
                           : 'Keep your vitals, allergies, and lab reports updated for faster visits.',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            _recRow(CupertinoIcons.capsule_fill, 'Prescriptions',
-                meds == 0 ? 'No active medicines yet' : '$meds active medicine(s)',
-                () => _open(PrescriptionsScreen(patientId: pid))),
-            _recRow(CupertinoIcons.lab_flask_solid, 'Test Results',
-                tests.isEmpty ? 'No tests recommended yet' : '${tests.length} diagnostic test(s)',
-                () => _open(TestResultsScreen(patientId: pid))),
-            _recRow(CupertinoIcons.doc_plaintext, 'Checkup Reports',
-                reports == 0 ? 'No checkup reports yet' : '$reports doctor report(s)',
-                () => _open(CheckupReportsScreen(patientId: pid))),
-            _recRow(CupertinoIcons.heart_fill, 'BMI & Body Vitals',
-                bmi != null ? '${bmi.value.toStringAsFixed(1)} • ${bmi.categoryLabel}' : 'Measure adult BMI score',
-                () => _open(const BmiScreen())),
-            _recRow(CupertinoIcons.shield_lefthalf_fill, 'Medical History',
-                history == null ? 'Add allergies & conditions' : 'Updated ${formatDay(history.updatedAt)}',
-                () => _open(MedicalHistoryScreen(patientId: pid))),
-            _recRow(CupertinoIcons.creditcard_fill, 'Payment Receipts',
-                'Consultation invoices & refunds',
-                () => _open(PaymentHistoryScreen(userId: pid, isDoctor: false))),
+            Text('Records & Tools', style: AppTheme.sectionTitle()),
+            const SizedBox(height: 10),
+
+            // Unified crisp white grouped card (clean rhythm, zero clutter!)
+            Container(
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: kBorder),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _recRow(CupertinoIcons.capsule_fill, 'Prescriptions',
+                      meds == 0 ? 'No active medicines yet' : '$meds active medicine(s)',
+                      () => _open(PrescriptionsScreen(patientId: pid))),
+                  const Divider(height: 1, indent: 56, color: kBorder),
+                  _recRow(CupertinoIcons.lab_flask_solid, 'Test Results',
+                      tests.isEmpty ? 'No tests recommended yet' : '${tests.length} diagnostic test(s)',
+                      () => _open(TestResultsScreen(patientId: pid))),
+                  const Divider(height: 1, indent: 56, color: kBorder),
+                  _recRow(CupertinoIcons.doc_plaintext, 'Checkup Reports',
+                      reports == 0 ? 'No checkup reports yet' : '$reports doctor report(s)',
+                      () => _open(CheckupReportsScreen(patientId: pid))),
+                  const Divider(height: 1, indent: 56, color: kBorder),
+                  _recRow(CupertinoIcons.heart_fill, 'BMI & Body Vitals',
+                      bmi != null ? '${bmi.value.toStringAsFixed(1)} • ${bmi.categoryLabel}' : 'Measure adult BMI score',
+                      () => _open(const BmiScreen())),
+                  const Divider(height: 1, indent: 56, color: kBorder),
+                  _recRow(CupertinoIcons.shield_lefthalf_fill, 'Medical History',
+                      history == null ? 'Add allergies & conditions' : 'Updated ${formatDay(history.updatedAt)}',
+                      () => _open(MedicalHistoryScreen(patientId: pid))),
+                  const Divider(height: 1, indent: 56, color: kBorder),
+                  _recRow(CupertinoIcons.creditcard_fill, 'Payment Receipts',
+                      'Consultation invoices & refunds',
+                      () => _open(PaymentHistoryScreen(userId: pid, isDoctor: false))),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // bare bold iOS orange icon on crisp white card (no colored background box!)
   Widget _recRow(IconData icon, String title, String sub, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-          leading: Icon(icon, color: kOrange, size: 24),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: kTextDark)),
-          subtitle: Text(sub, style: const TextStyle(fontSize: 13, color: kTextSub)),
-          trailing: const Icon(CupertinoIcons.chevron_right, size: 17, color: kTextMuted),
-          onTap: onTap,
-        ),
-      ),
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+      leading: Icon(icon, color: kOrange, size: 22),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: kTextDark)),
+      subtitle: Text(sub, style: const TextStyle(fontSize: 12.5, color: kTextSub)),
+      trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: kTextMuted),
+      onTap: onTap,
     );
   }
 
@@ -666,8 +890,8 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text('Terms & Privacy Policy',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark)),
+            Text('Terms & Privacy Policy',
+                style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             const Text(
               '• Your medical history, prescriptions, and lab reports remain private until you explicitly grant a doctor access.\n'
@@ -707,17 +931,13 @@ class _HomePageState extends State<HomePage> {
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  color: kTextDark,
-                ),
+                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kTextDark),
               ),
             ),
             if (trailingText != null && trailingText.isNotEmpty) ...[
               Text(
                 trailingText,
-                style: const TextStyle(fontSize: 13, color: kTextMuted, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: 13, color: kPrimaryBlue, fontWeight: FontWeight.w700),
               ),
               const SizedBox(width: 6),
             ],
@@ -736,213 +956,165 @@ class _HomePageState extends State<HomePage> {
     final blood = hist?.bloodGroup.trim().isNotEmpty == true ? hist!.bloodGroup : '';
     final shortId = user.id.length > 10 ? user.id.substring(0, 10).toUpperCase() : user.id.toUpperCase();
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
-        children: [
-          // Top Header: Left "Profile" + Right red "Logout" (matching reference!)
-          Row(
-            children: [
-              const Text(
-                'Profile',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: kTextDark,
-                  letterSpacing: -0.4,
-                ),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: _logout,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  child: Text(
-                    'Logout',
-                    style: TextStyle(
-                      color: kTextDanger,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
+    return Container(
+      color: kCanvas,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
+          children: [
+            Row(
+              children: [
+                Text('Profile', style: AppTheme.pageTitle()),
+                const Spacer(),
+                GestureDetector(
+                  onTap: _logout,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    child: Text(
+                      'Logout',
+                      style: TextStyle(color: kTextDanger, fontSize: 14.5, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
+              ],
+            ),
+            const SizedBox(height: 18),
 
-          // Centered Avatar + Floating Modern "[square_pencil] Edit" Pill
-          Center(
-            child: Column(
-              children: [
-                GestureDetector(
-                  onTap: () => _openEditProfile(user),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: kCard,
-                          boxShadow: [
-                            BoxShadow(
-                              color: kInkBlack.withValues(alpha: 0.08),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: ProfileAvatar(
-                          name: user.name,
-                          photoPath: user.profilePhotoPath,
-                          radius: 46,
-                        ),
-                      ),
-                      Positioned(
-                        bottom: -10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+            Center(
+              child: Column(
+                children: [
+                  GestureDetector(
+                    onTap: () => _openEditProfile(user),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
+                            shape: BoxShape.circle,
                             color: kCard,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: kBorder),
                             boxShadow: [
                               BoxShadow(
                                 color: kInkBlack.withValues(alpha: 0.08),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(CupertinoIcons.square_pencil, size: 13, color: kPrimaryBlue),
-                              SizedBox(width: 4),
-                              Text(
-                                'Edit',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: kPrimaryBlue,
+                          child: ProfileAvatar(name: user.name, photoPath: user.profilePhotoPath, radius: 46),
+                        ),
+                        Positioned(
+                          bottom: -10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: kCard,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: kBorder),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: kInkBlack.withValues(alpha: 0.08),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(CupertinoIcons.square_pencil, size: 13, color: kPrimaryBlue),
+                                SizedBox(width: 4),
+                                Text('Edit',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kPrimaryBlue)),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  user.name,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: kTextDark,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  email,
-                  style: const TextStyle(fontSize: 13, color: kTextSub),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: kInkBlack,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(CupertinoIcons.checkmark_seal_fill, size: 14, color: Colors.white),
-                      const SizedBox(width: 6),
-                      Text(
-                        blood.isNotEmpty ? 'Healthbook ID • $blood' : 'Healthbook ID • $shortId',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                  const SizedBox(height: 20),
+                  Text(user.name, style: AppTheme.display(fontSize: 22, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Text(email, style: const TextStyle(fontSize: 13, color: kTextSub)),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(20)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(CupertinoIcons.checkmark_seal_fill, size: 14, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(
+                          blood.isNotEmpty ? 'Healthbook ID • $blood' : 'Healthbook ID • $shortId',
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 22),
+            const SizedBox(height: 22),
 
-          _EmergencyCard(patientId: user.id),
-          const SizedBox(height: 20),
+            _EmergencyCard(patientId: user.id),
+            const SizedBox(height: 22),
 
-          const Text(
-            'Settings',
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w800,
-              color: kTextDark,
-              letterSpacing: -0.2,
-            ),
-          ),
-          const SizedBox(height: 10),
+            Text('Settings', style: AppTheme.sectionTitle()),
+            const SizedBox(height: 10),
 
-          // Unified crisp white Settings group (matching reference!)
-          Container(
-            decoration: BoxDecoration(
-              color: kCard,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: kBorder),
+            Container(
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: kBorder),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _settingsRow(
+                    icon: CupertinoIcons.person,
+                    title: 'Personal Information',
+                    onTap: () => _openEditProfile(user),
+                  ),
+                  const Divider(height: 1, indent: 52, color: kBorder),
+                  _settingsRow(
+                    icon: CupertinoIcons.heart,
+                    title: 'Medical History & Vitals',
+                    trailingText: blood.isNotEmpty ? blood : null,
+                    onTap: () => _open(MedicalHistoryScreen(patientId: user.id)),
+                  ),
+                  const Divider(height: 1, indent: 52, color: kBorder),
+                  _settingsRow(
+                    icon: CupertinoIcons.doc_text,
+                    title: 'Payment Receipts',
+                    onTap: () => _open(PaymentHistoryScreen(userId: user.id, isDoctor: false)),
+                  ),
+                  const Divider(height: 1, indent: 52, color: kBorder),
+                  _settingsRow(
+                    icon: CupertinoIcons.shield,
+                    title: 'Doctor Access & Privacy',
+                    onTap: () => _open(DoctorAccessScreen(patientId: user.id)),
+                  ),
+                  const Divider(height: 1, indent: 52, color: kBorder),
+                  _settingsRow(
+                    icon: CupertinoIcons.lock,
+                    title: 'Change Password',
+                    onTap: () => _changePassword(email),
+                  ),
+                  const Divider(height: 1, indent: 52, color: kBorder),
+                  _settingsRow(
+                    icon: CupertinoIcons.doc_plaintext,
+                    title: 'Terms & Privacy Policy',
+                    onTap: _showTermsSheet,
+                  ),
+                ],
+              ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _settingsRow(
-                  icon: CupertinoIcons.person,
-                  title: 'Personal Information',
-                  onTap: () => _openEditProfile(user),
-                ),
-                const Divider(height: 1, indent: 52, color: kBorder),
-                _settingsRow(
-                  icon: CupertinoIcons.heart,
-                  title: 'Medical History & Vitals',
-                  trailingText: blood.isNotEmpty ? blood : null,
-                  onTap: () => _open(MedicalHistoryScreen(patientId: user.id)),
-                ),
-                const Divider(height: 1, indent: 52, color: kBorder),
-                _settingsRow(
-                  icon: CupertinoIcons.doc_text,
-                  title: 'Payment Receipts',
-                  onTap: () => _open(PaymentHistoryScreen(userId: user.id, isDoctor: false)),
-                ),
-                const Divider(height: 1, indent: 52, color: kBorder),
-                _settingsRow(
-                  icon: CupertinoIcons.shield,
-                  title: 'Doctor Access & Privacy',
-                  onTap: () => _open(DoctorAccessScreen(patientId: user.id)),
-                ),
-                const Divider(height: 1, indent: 52, color: kBorder),
-                _settingsRow(
-                  icon: CupertinoIcons.lock,
-                  title: 'Change Password',
-                  onTap: () => _changePassword(email),
-                ),
-                const Divider(height: 1, indent: 52, color: kBorder),
-                _settingsRow(
-                  icon: CupertinoIcons.doc_plaintext,
-                  title: 'Terms & Privacy Policy',
-                  onTap: _showTermsSheet,
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -958,10 +1130,12 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       extendBody: true,
+      backgroundColor: kCard,
       body: body,
+      // Unified navbar background & accent color across the entire app!
       bottomNavigationBar: FloatingIosNavBar(
         currentIndex: _tab,
-        activeColor: _tab == 1 ? kOrange : kPrimaryBlue,
+        activeColor: kPrimaryBlue,
         onTap: (i) {
           setState(() => _tab = i);
           final id = authService.currentUser?.id;
@@ -1004,8 +1178,9 @@ class _EmergencyCard extends StatelessWidget {
             children: [
               const Icon(CupertinoIcons.exclamationmark_shield_fill, color: kTextDanger, size: 22),
               const SizedBox(width: 8),
-              const Expanded(
-                child: Text('Emergency Medical ID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Expanded(
+                child: Text('Emergency Medical ID',
+                    style: AppTheme.display(fontSize: 15.5, fontWeight: FontWeight.w700)),
               ),
               StatusPill(label: 'Blood: $blood', bg: kTextDanger, fg: Colors.white),
             ],
@@ -1042,3 +1217,5 @@ class _EmergencyCard extends StatelessWidget {
     );
   }
 }
+
+enum _BentoTone { blue, black, light, orange }
