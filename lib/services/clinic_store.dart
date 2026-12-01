@@ -1,6 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+
 import '../models/app_models.dart';
-import 'package:cloud_firestore/cloud_firestore.dart'; // database er jonno
-import 'package:flutter/foundation.dart'; // debugPrint er jonno
 import 'auth_service.dart' show kUseDemoMode;
 
 // Longest note a doctor can add when approving a request.
@@ -23,12 +25,8 @@ const Duration kBookingGap = Duration(hours: 1);
 DateTime _dayStart(DateTime d) => DateTime(d.year, d.month, d.day);
 DateTime _hourStart(DateTime d) => DateTime(d.year, d.month, d.day, d.hour);
 
-// In-memory clinic data. Replace with a Firebase version later, keeping the same methods.
-//
-// TODO(backend): every method below that reads or changes the lists should become a
-// database call. Keep the method names, the arguments and the BookingException messages
-// the same, so no screen has to change. The booking rules here must also be enforced on
-// the server, not only here.
+// Clinic data store with live Firestore persistence for doctors, open hours, fees & appointments.
+// Keeps synchronous API & BookingException rules intact for UI and unit tests.
 class ClinicStore {
   final List<Doctor> _doctors = [];
   // doctorId -> hours the doctor has opened (exact hour marks)
@@ -46,6 +44,9 @@ class ClinicStore {
   }
 
   DateTime _now() => _clock();
+
+  // Demo mode ba unit test e Firebase initialized na thakle Firestore call skip korbe
+  bool get _canUseFirestore => !kUseDemoMode && Firebase.apps.isNotEmpty;
 
   // Sample doctors so patients can try the flow before real doctors sign up.
   void _seedDoctors() {
@@ -116,7 +117,6 @@ class ClinicStore {
     return null;
   }
 
-  // TODO(backend): save the doctor profile in the database.
   void addDoctor(Doctor doctor) {
     final idx = _doctors.indexWhere((d) => d.id == doctor.id);
     if (idx != -1) {
@@ -126,16 +126,14 @@ class ClinicStore {
     }
   }
 
-
-  // firestore theke sob doctor ane, sathe verified ar open hours o
+  // firestore theke sob doctor ane, sathe verified, open hours ar slot fees o
   Future<void> loadDoctors() async {
+    if (!_canUseFirestore) return;
     final snap = await FirebaseFirestore.instance.collection('doctors').get();
 
     for (final doc in snap.docs) {
       final data = doc.data();
 
-
-      // doctor er basic info, age jemon addDoctor diye dilam
       addDoctor(Doctor(
         id: doc.id,
         name: data['name'] as String? ?? '',
@@ -152,35 +150,187 @@ class ClinicStore {
             .toList(),
       ));
 
-
-      // verified hole set e rakhlam, na hole set theke bad dilam
       if (data['verified'] == true) {
         _verified.add(doc.id);
       } else {
         _verified.remove(doc.id);
       }
 
-
-      // open hours Timestamp list e ache, seta DateTime set e convert korlam
       final hours = (data['openHours'] as List<dynamic>? ?? [])
-          .map((t) => (t as Timestamp).toDate())
+          .whereType<Timestamp>()
+          .map((t) => _hourStart(t.toDate()))
           .toSet();
-
       _openHours[doc.id] = hours;
+
+      final rawFees = data['slotFees'] as Map<String, dynamic>?;
+      if (rawFees != null) {
+        final feeMap = _slotFees.putIfAbsent(doc.id, () => {});
+        for (final entry in rawFees.entries) {
+          final ms = int.tryParse(entry.key);
+          final val = (entry.value as num?)?.toDouble();
+          if (ms != null && val != null) {
+            feeMap[_hourStart(DateTime.fromMillisecondsSinceEpoch(ms))] = val;
+          }
+        }
+      }
+    }
+  }
+
+  // ---------- Firestore Appointment Sync ----------
+
+  AppointmentStatus _parseStatus(String? raw) {
+    switch (raw) {
+      case 'approved':
+        return AppointmentStatus.approved;
+      case 'rejected':
+        return AppointmentStatus.rejected;
+      case 'cancelled':
+        return AppointmentStatus.cancelled;
+      default:
+        return AppointmentStatus.pending;
+    }
+  }
+
+  Map<String, dynamic> _appointmentToMap(Appointment a) => {
+        'id': a.id,
+        'patientId': a.patientId,
+        'patientName': a.patientName,
+        'doctorId': a.doctorId,
+        'start': Timestamp.fromDate(a.start),
+        'visitType': a.visitType,
+        'note': a.note,
+        'status': a.status.name,
+        'reason': a.reason,
+        'approvalNote': a.approvalNote,
+        'consultationFee': a.consultationFee,
+        'paymentStatus': a.paymentStatus,
+        'paymentMethod': a.paymentMethod,
+        'transactionId': a.transactionId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+  Appointment? _appointmentFromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    if (data == null) return null;
+    final startTs = data['start'];
+    DateTime? start;
+    if (startTs is Timestamp) {
+      start = startTs.toDate();
+    } else if (startTs is String) {
+      start = DateTime.tryParse(startTs);
+    }
+    if (start == null) return null;
+
+    return Appointment(
+      id: doc.id,
+      patientId: data['patientId'] as String? ?? '',
+      patientName: data['patientName'] as String? ?? '',
+      doctorId: data['doctorId'] as String? ?? '',
+      start: _hourStart(start),
+      visitType: data['visitType'] as String? ?? '',
+      note: data['note'] as String? ?? '',
+      status: _parseStatus(data['status'] as String?),
+      reason: data['reason'] as String? ?? '',
+      approvalNote: data['approvalNote'] as String? ?? '',
+      consultationFee: (data['consultationFee'] as num?)?.toDouble() ?? 0.0,
+      paymentStatus: data['paymentStatus'] as String? ?? 'unpaid',
+      paymentMethod: data['paymentMethod'] as String? ?? '',
+      transactionId: data['transactionId'] as String? ?? '',
+    );
+  }
+
+  Future<void> _saveAppointmentToFirestore(Appointment a, {bool isNew = false}) async {
+    if (!_canUseFirestore) return;
+    try {
+      final data = _appointmentToMap(a);
+      if (isNew) {
+        data['createdAt'] = FieldValue.serverTimestamp();
+      }
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(a.id)
+          .set(data, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('appointment save hoyni (${a.id}): $e');
+    }
+  }
+
+  // Logged-in patient ba doctor er sob appointments Firestore theke load kore
+  Future<void> loadAppointmentsForUser(
+    String userId, {
+    required bool isDoctor,
+  }) async {
+    if (!_canUseFirestore || userId.isEmpty) return;
+    try {
+      final field = isDoctor ? 'doctorId' : 'patientId';
+      final snap = await FirebaseFirestore.instance
+          .collection('appointments')
+          .where(field, isEqualTo: userId)
+          .get();
+
+      for (final doc in snap.docs) {
+        final loaded = _appointmentFromDoc(doc);
+        if (loaded == null) continue;
+        final idx = _appointments.indexWhere((a) => a.id == loaded.id);
+        if (idx != -1) {
+          _appointments[idx] = loaded;
+        } else {
+          _appointments.add(loaded);
+        }
+      }
+    } catch (e) {
+      debugPrint('appointments load hoyni: $e');
+    }
+  }
+
+  // Logout korle cached live appointments clear kore jate onno account e leak na hoy
+  void clearLiveAppointments() {
+    if (kUseDemoMode) return;
+    _appointments.clear();
+  }
+
+  // Payment status / method / transactionId update kore Firestore e sync kore
+  Future<void> updateAppointmentPayment(
+    String appointmentId, {
+    required String paymentStatus,
+    String? paymentMethod,
+    String? transactionId,
+  }) async {
+    final a = _findAppointment(appointmentId);
+    if (a != null) {
+      a.paymentStatus = paymentStatus;
+      if (paymentMethod != null) a.paymentMethod = paymentMethod;
+      if (transactionId != null) a.transactionId = transactionId;
+    }
+    if (!_canUseFirestore) return;
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(appointmentId)
+          .set({
+        'paymentStatus': paymentStatus,
+        if (paymentMethod != null) 'paymentMethod': paymentMethod,
+        if (transactionId != null) 'transactionId': transactionId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('appointment payment sync hoyni ($appointmentId): $e');
     }
   }
 
   bool isVerified(String doctorId) => _verified.contains(doctorId);
 
-  // Marks a doctor as verified. Real license checks come with the backend.
-  // TODO(backend): verification should be done on the server. The app should only read
-  // the result, so this method will no longer be called from the app.
   void verifyDoctor(String doctorId) {
     _verified.add(doctorId);
+    if (_canUseFirestore && !doctorId.startsWith('seed-')) {
+      FirebaseFirestore.instance
+          .collection('doctors')
+          .doc(doctorId)
+          .set({'verified': true}, SetOptions(merge: true))
+          .catchError((e) => debugPrint('verify save hoyni: $e'));
+    }
   }
 
-  // Removes a doctor's verified status, for example when a license expires.
-  // TODO(backend): verification is managed on the server.
   void unverifyDoctor(String doctorId) {
     _verified.remove(doctorId);
   }
@@ -208,7 +358,7 @@ class ClinicStore {
   bool _inBookingWindow(DateTime hour) {
     final now = _now();
     return hour.isAfter(now) &&
-        hour.isBefore(now.add(Duration(days: kBookingWindowDays)));
+        hour.isBefore(now.add(const Duration(days: kBookingWindowDays)));
   }
 
   bool _isBooked(String doctorId, DateTime hour) {
@@ -228,7 +378,6 @@ class ClinicStore {
 
   // Open hours on the given day that are still free to book.
   List<DateTime> availableSlotsOn(String doctorId, DateTime day) {
-    // Doctors who are not verified cannot take bookings, so they show no slots.
     if (!isVerified(doctorId)) return [];
 
     final open = _openHours[doctorId] ?? <DateTime>{};
@@ -259,15 +408,25 @@ class ClinicStore {
       throw BookingException('Consultation fee cannot be negative.');
     }
     _slotFees.putIfAbsent(doctorId, () => {})[normalized] = fee;
+    _saveSlotFee(doctorId, normalized, fee);
   }
 
   double? feeForSlot(String doctorId, DateTime hour) {
     final normalized = _hourStart(hour);
-    return _slotFees[doctorId]?[normalized] ?? 800.0; // Default sample fee for backward compatibility in tests
+    return _slotFees[doctorId]?[normalized] ?? 800.0;
   }
 
-  // Open or closes one hour. Closing is refused if that hour has bookings.
-  // TODO(backend): save the open or closed hour in the database.
+  Future<void> _saveSlotFee(String doctorId, DateTime hour, double fee) async {
+    if (!_canUseFirestore || doctorId.startsWith('seed-')) return;
+    try {
+      await FirebaseFirestore.instance.collection('doctors').doc(doctorId).set({
+        'slotFees': {'${hour.millisecondsSinceEpoch}': fee},
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('slot fee save hoyni: $e');
+    }
+  }
+
   void setHourOpen(String doctorId, DateTime hour, bool open, {double? fee}) {
     final normalized = _hourStart(hour);
     final hours = _openHours.putIfAbsent(doctorId, () => <DateTime>{});
@@ -290,28 +449,22 @@ class ClinicStore {
       hours.remove(normalized);
       _slotFees[doctorId]?.remove(normalized);
     }
-    // local e kora hoye gelo, ekhon firestore e o save kore rakhlam
     _saveHour(doctorId, normalized, open);
   }
 
-
-  // ekta ghonta firestore er openHours list e add ba remove kore
-  // fail korle app crash korbe na, shudhu log e dekhabe
   Future<void> _saveHour(String doctorId, DateTime hour, bool open) async {
-    if (kUseDemoMode) return; // demo mode e Firestore write skip korchi
+    if (!_canUseFirestore || doctorId.startsWith('seed-')) return;
     try {
       final stamp = Timestamp.fromDate(hour);
-
-      await FirebaseFirestore.instance.collection('doctors').doc(doctorId).update({
+      await FirebaseFirestore.instance.collection('doctors').doc(doctorId).set({
         'openHours': open
             ? FieldValue.arrayUnion([stamp])
             : FieldValue.arrayRemove([stamp]),
-      });
+      }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('hour save hoyni: $e');
     }
   }
-
 
   // ---------- Booking (patient) ----------
 
@@ -328,7 +481,6 @@ class ClinicStore {
     return true;
   }
 
-  // Pending or approved bookings the patient still has with this doctor.
   bool _hasUpcomingBookingWith(String patientId, String doctorId) {
     final now = _now();
     return _appointments.any(
@@ -339,7 +491,6 @@ class ClinicStore {
     );
   }
 
-  // Pending or approved bookings on the same calendar day, even if the visit has passed.
   bool _hasBookingWithOnDay(String patientId, String doctorId, DateTime day) {
     return _appointments.any(
       (a) =>
@@ -350,8 +501,6 @@ class ClinicStore {
     );
   }
 
-  // TODO(backend): check that the slot is free and save the request in one database
-  // transaction, so two patients cannot book the same slot.
   Appointment requestAppointment({
     required String patientId,
     required String doctorId,
@@ -359,6 +508,9 @@ class ClinicStore {
     String visitType = '',
     String note = '',
     String patientName = '',
+    String paymentStatus = 'unpaid',
+    String paymentMethod = '',
+    String transactionId = '',
   }) {
     final normalizedStart = _hourStart(start);
     if (doctorById(doctorId) == null) {
@@ -384,13 +536,11 @@ class ClinicStore {
 
     final fee = feeForSlot(doctorId, normalizedStart) ?? 800.0;
 
-    // One upcoming booking per doctor, so other patients get a chance too.
     if (_hasUpcomingBookingWith(patientId, doctorId)) {
       throw BookingException(
         'You already have an appointment with this doctor. You can book again after it has passed or been cancelled.',
       );
     }
-    // No second visit with the same doctor on the same day.
     if (_hasBookingWithOnDay(patientId, doctorId, normalizedStart)) {
       throw BookingException('You already have a visit with this doctor on that day.');
     }
@@ -400,8 +550,9 @@ class ClinicStore {
       );
     }
 
+    final uniqueId = 'appt_${DateTime.now().microsecondsSinceEpoch}_${_nextId++}';
     final appointment = Appointment(
-      id: 'appt-${_nextId++}',
+      id: uniqueId,
       patientId: patientId,
       patientName: patientName,
       doctorId: doctorId,
@@ -409,8 +560,12 @@ class ClinicStore {
       visitType: visitType,
       note: note,
       consultationFee: fee,
+      paymentStatus: paymentStatus,
+      paymentMethod: paymentMethod,
+      transactionId: transactionId,
     );
     _appointments.add(appointment);
+    _saveAppointmentToFirestore(appointment, isNew: true);
     return appointment;
   }
 
@@ -420,9 +575,6 @@ class ClinicStore {
     return list;
   }
 
-  // A pending request can be cancelled without a reason. Once the doctor has approved
-  // it, only the patient can cancel, and must say why.
-  // TODO(backend): save the new status and reason in the database.
   void cancelAppointment(
     String appointmentId,
     String patientId, {
@@ -444,6 +596,7 @@ class ClinicStore {
     }
     a.status = AppointmentStatus.cancelled;
     a.reason = cleaned;
+    _saveAppointmentToFirestore(a);
   }
 
   // ---------- Requests (doctor) ----------
@@ -454,8 +607,6 @@ class ClinicStore {
     return list;
   }
 
-  // The doctor can add a short note for the patient, for example "bring your reports".
-  // TODO(backend): save the new status and note in the database.
   void approveAppointment(
     String appointmentId,
     String doctorId, {
@@ -476,11 +627,9 @@ class ClinicStore {
     }
     a.status = AppointmentStatus.approved;
     a.approvalNote = cleaned;
+    _saveAppointmentToFirestore(a);
   }
 
-  // Only pending requests can be rejected, and the doctor must say why.
-  // After approval the doctor cannot cancel; only the patient can.
-  // TODO(backend): save the new status and reason in the database.
   void rejectAppointment(
     String appointmentId,
     String doctorId, {
@@ -502,11 +651,11 @@ class ClinicStore {
     }
     a.status = AppointmentStatus.rejected;
     a.reason = cleaned;
+    _saveAppointmentToFirestore(a);
   }
 
   // ---------- Summaries ----------
 
-  // The patient's next approved appointment that has not finished yet.
   Appointment? nextApprovedAppointmentFor(String patientId) {
     final now = _now();
     Appointment? next;
@@ -521,7 +670,6 @@ class ClinicStore {
     return next;
   }
 
-  // Counts for the top of the doctor's Requests tab.
   DoctorSummary summaryForDoctor(String doctorId) {
     final now = _now();
     final today = _dayStart(now);

@@ -465,12 +465,10 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                                   children: [
                                     GestureDetector(
                                       onTap: _editDefaultFee,
-                                      child: GlassSurface(
+                                      child: GlassSurface.dark(
                                         borderRadius: 20,
-                                        blur: 10,
-                                        tint: Colors.white.withValues(alpha: 0.22),
-                                        borderColor: Colors.white.withValues(alpha: 0.35),
-                                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                        blur: 16,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [

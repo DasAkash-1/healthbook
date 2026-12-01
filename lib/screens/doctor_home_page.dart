@@ -106,6 +106,8 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
   Future<void> _syncEarnings() async {
     final id = authService.currentUser?.id;
     if (id == null) return;
+    await clinicStore.loadDoctors();
+    await clinicStore.loadAppointmentsForUser(id, isDoctor: true);
     await paymentService.loadPaymentsForUser(userId: id, isDoctor: true);
     if (mounted) setState(() {});
   }
@@ -212,7 +214,7 @@ class _DashboardTabState extends State<_DashboardTab> {
       clinicStore.rejectAppointment(a.id, widget.doctorId, reason: reason);
       if (a.isPaid) {
         await paymentService.refundForAppointment(a.id, reason: reason);
-        a.paymentStatus = 'refunded';
+        await clinicStore.updateAppointmentPayment(a.id, paymentStatus: 'refunded');
       }
       if (mounted) setState(() {});
     } on BookingException catch (e) {
@@ -493,13 +495,11 @@ class _DashboardTabState extends State<_DashboardTab> {
                         ),
                       )
                     else
-                      GlassSurface(
+                      const GlassSurface.dark(
                         borderRadius: 24,
-                        blur: 10,
-                        tint: Colors.white.withValues(alpha: 0.22),
-                        borderColor: Colors.white.withValues(alpha: 0.35),
-                        padding: const EdgeInsets.all(13),
-                        child: const Icon(CupertinoIcons.calendar_badge_plus,
+                        blur: 16,
+                        padding: EdgeInsets.all(13),
+                        child: Icon(CupertinoIcons.calendar_badge_plus,
                             color: Colors.white, size: 22),
                       ),
                     const SizedBox(width: 14),
@@ -547,13 +547,11 @@ class _DashboardTabState extends State<_DashboardTab> {
                             ),
                     ),
                     const SizedBox(width: 8),
-                    GlassSurface(
+                    const GlassSurface.dark(
                       borderRadius: 20,
-                      blur: 10,
-                      tint: Colors.white.withValues(alpha: 0.24),
-                      borderColor: Colors.white.withValues(alpha: 0.35),
-                      padding: const EdgeInsets.all(10),
-                      child: const Icon(CupertinoIcons.arrow_up_right, color: Colors.white, size: 17),
+                      blur: 16,
+                      padding: EdgeInsets.all(10),
+                      child: Icon(CupertinoIcons.arrow_up_right, color: Colors.white, size: 17),
                     ),
                   ],
                 ),

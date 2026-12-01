@@ -172,10 +172,10 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
         start: slot,
         visitType: _visitType,
         note: _noteCtrl.text.trim(),
+        paymentStatus: 'paid',
+        paymentMethod: receipt.method.label,
+        transactionId: receipt.transactionId,
       );
-      appt.paymentStatus = 'paid';
-      appt.paymentMethod = receipt.method.label;
-      appt.transactionId = receipt.transactionId;
       await paymentService.bindAppointmentId(tempRef, appt.id);
 
       if (!mounted) return;
@@ -486,12 +486,11 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GlassSurface(
+                      GlassSurface.dark(
                         borderRadius: 16,
-                        blur: 10,
-                        tint: Colors.white.withValues(alpha: 0.22),
-                        borderColor: Colors.white.withValues(alpha: 0.34),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        blur: 16,
+                        elevated: false,
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -533,12 +532,10 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                         ),
                       ),
                       const Spacer(),
-                      GlassSurface(
+                      GlassSurface.dark(
                         borderRadius: 18,
-                        blur: 10,
-                        tint: kInkBlack.withValues(alpha: 0.28),
-                        borderColor: Colors.white.withValues(alpha: 0.22),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        blur: 18,
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.baseline,

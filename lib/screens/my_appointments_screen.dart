@@ -71,7 +71,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           a.id,
           reason: reason.isEmpty ? 'Cancelled by patient' : reason,
         );
-        a.paymentStatus = 'refunded';
+        await clinicStore.updateAppointmentPayment(a.id, paymentStatus: 'refunded');
       }
       if (!mounted) return;
       setState(() {});
@@ -226,12 +226,10 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          GlassSurface(
+          GlassSurface.dark(
             borderRadius: 18,
-            blur: 10,
-            tint: Colors.white.withValues(alpha: 0.18),
-            borderColor: Colors.white.withValues(alpha: 0.28),
-            padding: const EdgeInsets.all(10),
+            blur: 18,
+            padding: const EdgeInsets.all(11),
             child: Row(
               children: [
                 ProfileAvatar(name: doc?.name ?? 'Dr', photoPath: doc?.profilePhotoPath, radius: 20),

@@ -84,7 +84,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
       clinicStore.rejectAppointment(a.id, widget.doctorId, reason: reason);
       if (a.isPaid) {
         await paymentService.refundForAppointment(a.id, reason: reason);
-        a.paymentStatus = 'refunded';
+        await clinicStore.updateAppointmentPayment(a.id, paymentStatus: 'refunded');
       }
       if (!mounted) return;
       setState(() {});

@@ -8,10 +8,6 @@ import 'clinic_store.dart';
 import 'medical_history_store.dart';
 
 // true thakle demo mode (local memory) e cholbe - Firebase ready hole false kore diba!
-// demo or firebase
-//
-//
-//////
 const bool kUseDemoMode = false;
 
 // debug build er demo credentials
@@ -175,10 +171,10 @@ class FakeAuthService implements AuthService {
       start: tomorrowNine,
       patientName: 'Demo Patient',
       visitType: 'Checkup',
+      paymentStatus: 'paid',
+      paymentMethod: 'bKash',
+      transactionId: 'HBK-BKS-DEMO101',
     );
-    appt.paymentStatus = 'paid';
-    appt.paymentMethod = 'bKash';
-    appt.transactionId = 'HBK-BKS-DEMO101';
     clinicStore.approveAppointment(appt.id, doctorId);
 
     medicalHistoryStore.save(
@@ -550,12 +546,24 @@ class FirebaseAuthService implements AuthService {
       debugPrint('doctor load hoyni: $e');
     }
 
+    // Logged-in user er saved appointments Firestore theke load kore nilam
+    try {
+      clinicStore.clearLiveAppointments();
+      await clinicStore.loadAppointmentsForUser(
+        uid,
+        isDoctor: role == UserRole.doctor,
+      );
+    } catch (e) {
+      debugPrint('appointments load hoyni: $e');
+    }
+
     _current = user;
     return user;
   }
 
   @override
   void logout() {
+    clinicStore.clearLiveAppointments();
     _auth.signOut();
     _current = null;
   }

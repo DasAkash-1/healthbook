@@ -39,14 +39,16 @@ String _initialsOf(String name) {
   return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }
 
-// Reusable iOS frosted-glass blur container (BackdropFilter + crisp hairline rim)
+// Reusable iOS frosted-glass blur container (BackdropFilter + subtle sheen gradient + crisp rim)
 class GlassSurface extends StatelessWidget {
   final Widget child;
   final double borderRadius;
   final double blur;
   final Color tint;
+  final Gradient? gradient;
   final Color borderColor;
   final EdgeInsetsGeometry? padding;
+  final bool elevated;
 
   const GlassSurface({
     super.key,
@@ -54,26 +56,62 @@ class GlassSurface extends StatelessWidget {
     this.borderRadius = 22,
     this.blur = 14,
     this.tint = const Color(0x660D1117),
+    this.gradient,
     this.borderColor = const Color(0x3DFFFFFF),
     this.padding,
+    this.elevated = false,
+  });
+
+  // Clean flat iOS dark smoked-glass preset for Electric Blue surfaces (no outer shadow)
+  const GlassSurface.dark({
+    super.key,
+    required this.child,
+    this.borderRadius = 20,
+    this.blur = 18,
+    this.tint = const Color(0x5409101E),
+    this.gradient = const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0x610B1324), Color(0x3D09101E)],
+    ),
+    this.borderColor = const Color(0x38FFFFFF),
+    this.padding,
+    this.elevated = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    final glass = ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: tint,
+            color: gradient == null ? tint : null,
+            gradient: gradient,
             borderRadius: BorderRadius.circular(borderRadius),
             border: Border.all(color: borderColor, width: 1),
           ),
           child: child,
         ),
       ),
+    );
+
+    if (!elevated) return glass;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x26060D1C),
+            blurRadius: 14,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: glass,
     );
   }
 }

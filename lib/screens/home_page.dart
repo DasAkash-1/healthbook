@@ -48,6 +48,8 @@ class _HomePageState extends State<HomePage> {
   Future<void> _sync() async {
     final u = authService.currentUser;
     if (u == null) return;
+    await clinicStore.loadDoctors();
+    await clinicStore.loadAppointmentsForUser(u.id, isDoctor: false);
     reminderService.refreshFor(u.id);
     await paymentService.loadPaymentsForUser(userId: u.id, isDoctor: false);
     if (mounted) setState(() {});
@@ -55,9 +57,25 @@ class _HomePageState extends State<HomePage> {
 
   String _emailOf(AppUser u) => u.email.isNotEmpty ? u.email : u.id;
 
-  String _fmtAmPm(DateTime dt) {
-    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+  static const _cardMonths = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  static const _cardWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  String _fmtCardDate(DateTime dt) =>
+      '${two(dt.day)} ${_cardMonths[dt.month - 1]}, ${_cardWeekdays[dt.weekday - 1]}';
+
+  String _fmtTimeRange(DateTime start) {
+    final end = start.add(kSlotLength);
+    final s12 = start.hour % 12 == 0 ? 12 : start.hour % 12;
+    final e12 = end.hour % 12 == 0 ? 12 : end.hour % 12;
+    final sPeriod = start.hour >= 12 ? 'PM' : 'AM';
+    final ePeriod = end.hour >= 12 ? 'PM' : 'AM';
+    if (sPeriod == ePeriod) {
+      return '${two(s12)}:${two(start.minute)}–${two(e12)}:${two(end.minute)} $ePeriod';
+    }
+    return '${two(s12)}:${two(start.minute)} $sPeriod–${two(e12)}:${two(end.minute)} $ePeriod';
   }
 
   Future<void> _open(Widget screen) async {
@@ -76,7 +94,14 @@ class _HomePageState extends State<HomePage> {
     final tests = prescriptionStore.recommendedTestsFor(pid);
     final uploaded = tests.where((t) => t.status == 'Result Uploaded').length;
     final history = medicalHistoryStore.historyFor(pid, pid);
-    final next = clinicStore.nextApprovedAppointmentFor(pid);
+    final now = DateTime.now();
+    final activeUpcoming = clinicStore
+        .appointmentsForPatient(pid)
+        .where((a) => a.isUpcomingAt(now))
+        .toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
+    final next = clinicStore.nextApprovedAppointmentFor(pid) ??
+        (activeUpcoming.isNotEmpty ? activeUpcoming.first : null);
     final nextDoc = next != null ? clinicStore.doctorById(next.doctorId) : null;
     final doctors = clinicStore.doctors.where((d) => clinicStore.isVerified(d.id)).toList();
 
@@ -228,222 +253,369 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Bigger, richer Upcoming Visit hero card (matches doctor profile.jpeg middle-phone depth!)
+  // Upcoming Visit hero card: Electric Blue gradient, Date & Time with icons, Solid White + Frosted Blur buttons
   Widget _upcomingStadiumCard(Appointment? next, Doctor? doc) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => next == null
-              ? _open(const DoctorDirectoryScreen())
-              : setState(() => _tab = 2),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: AppTheme.electricBlueGradient,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.24),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: AppTheme.electricBlueGradient,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: kPrimaryBlue.withValues(alpha: 0.24),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -24,
-                  top: -34,
-                  child: Container(
-                    width: 130,
-                    height: 130,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.13),
-                    ),
-                  ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -24,
+              top: -34,
+              child: Container(
+                width: 130,
+                height: 130,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.13),
                 ),
-                Positioned(
-                  left: -20,
-                  bottom: -36,
-                  child: Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.08),
-                    ),
-                  ),
+              ),
+            ),
+            Positioned(
+              left: -20,
+              bottom: -36,
+              child: Container(
+                width: 100,
+                height: 100,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.08),
                 ),
-                if (next != null)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+            ),
+            if (next != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Top Doctor Row
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(2.5),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: ProfileAvatar(
-                              name: doc?.name ?? 'Dr',
-                              photoPath: doc?.profilePhotoPath,
-                              radius: 26,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  doc?.name ?? 'Your Doctor',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.display(
-                                    fontSize: 18.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  doc?.specialty ?? 'Scheduled Consultation',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.86),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          GlassSurface(
-                            borderRadius: 16,
-                            blur: 10,
-                            tint: Colors.white.withValues(alpha: 0.22),
-                            borderColor: Colors.white.withValues(alpha: 0.34),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            child: Text(
-                              next.status == AppointmentStatus.approved ? 'Confirmed' : 'Pending',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: ProfileAvatar(
+                          name: doc?.name ?? 'Dr',
+                          photoPath: doc?.profilePhotoPath,
+                          radius: 26,
+                        ),
                       ),
-                      const SizedBox(height: 16),
-                      GlassSurface(
-                        borderRadius: 18,
-                        blur: 12,
-                        tint: kInkBlack.withValues(alpha: 0.26),
-                        borderColor: Colors.white.withValues(alpha: 0.22),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                        child: Row(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(CupertinoIcons.calendar, size: 15, color: Colors.white),
-                            const SizedBox(width: 7),
                             Text(
-                              formatDay(next.start),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
+                              doc?.name ?? 'Your Doctor',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.display(
+                                fontSize: 18.5,
                                 fontWeight: FontWeight.w700,
+                                color: Colors.white,
                               ),
                             ),
-                            const Spacer(),
-                            const Icon(CupertinoIcons.clock, size: 15, color: Colors.white),
-                            const SizedBox(width: 6),
+                            const SizedBox(height: 2),
                             Text(
-                              _fmtAmPm(next.start),
-                              style: const TextStyle(
-                                color: Colors.white,
+                              doc?.specialty ?? 'Scheduled Consultation',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.86),
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () => setState(() => _tab = 2),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: kInkBlack,
-                            minimumSize: const Size(0, 44),
+                      const SizedBox(width: 8),
+                      GlassSurface.dark(
+                        borderRadius: 16,
+                        blur: 16,
+                        elevated: false,
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                        child: Text(
+                          next.status == AppointmentStatus.approved ? 'Confirmed' : 'Pending',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
                           ),
-                          child: const Text('View Appointment Details'),
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          GlassSurface(
-                            borderRadius: 18,
-                            blur: 10,
-                            tint: Colors.white.withValues(alpha: 0.22),
-                            borderColor: Colors.white.withValues(alpha: 0.35),
-                            padding: const EdgeInsets.all(12),
-                            child: const Icon(CupertinoIcons.calendar_badge_plus,
-                                color: Colors.white, size: 24),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Book your next visit',
-                                  style: AppTheme.display(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Pick a verified specialist & 20-minute slot',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.86),
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          onPressed: () => _open(const DoctorDirectoryScreen()),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: kInkBlack,
-                            minimumSize: const Size(0, 44),
-                          ),
-                          child: const Text('Find a Specialist'),
                         ),
                       ),
                     ],
                   ),
-              ],
+                  const SizedBox(height: 15),
+
+                  // Crisp translucent divider
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
+                  const SizedBox(height: 15),
+
+                  // Date & Time Columns with Circular Frosted-Glass Icons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _cardInfoItem(
+                          icon: CupertinoIcons.calendar,
+                          label: 'Date',
+                          value: _fmtCardDate(next.start),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _cardInfoItem(
+                          icon: CupertinoIcons.alarm,
+                          label: 'Time',
+                          value: _fmtTimeRange(next.start),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Two Contrasting Pill Buttons: Solid White + Frosted Glass Blur
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => setState(() => _tab = 2),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: kPrimaryBlue,
+                            elevation: 0,
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                          ),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Appointment Details',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _glassCardButton(
+                          label: 'View Profile',
+                          onTap: () => doc != null
+                              ? _open(DoctorDetailScreen(doctor: doc))
+                              : _open(const DoctorDirectoryScreen()),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const GlassSurface.dark(
+                        borderRadius: 18,
+                        blur: 16,
+                        padding: EdgeInsets.all(12),
+                        child: Icon(CupertinoIcons.calendar_badge_plus,
+                            color: Colors.white, size: 24),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Book your next visit',
+                              style: AppTheme.display(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Pick a verified specialist & 20-minute slot',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.86),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 15),
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
+                  const SizedBox(height: 15),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _cardInfoItem(
+                          icon: CupertinoIcons.calendar,
+                          label: 'Date',
+                          value: 'Flexible 7 days',
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _cardInfoItem(
+                          icon: CupertinoIcons.alarm,
+                          label: 'Duration',
+                          value: '20 min session',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => _open(const DoctorDirectoryScreen()),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: kPrimaryBlue,
+                            elevation: 0,
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                          ),
+                          child: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Find a Specialist',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _glassCardButton(
+                          label: 'My Visits',
+                          onTap: () => setState(() => _tab = 2),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cardInfoItem({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      children: [
+        GlassSurface.dark(
+          borderRadius: 20,
+          blur: 16,
+          elevated: false,
+          padding: const EdgeInsets.all(9),
+          child: Icon(icon, size: 17, color: Colors.white),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _glassCardButton({
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GlassSurface.dark(
+      borderRadius: 24,
+      blur: 18,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ),
@@ -635,11 +807,15 @@ class _HomePageState extends State<HomePage> {
               left: 8,
               right: 8,
               bottom: 8,
-              child: GlassSurface(
+              child: GlassSurface.dark(
                 borderRadius: 18,
-                blur: 14,
-                tint: kInkBlack.withValues(alpha: 0.62),
-                borderColor: Colors.white.withValues(alpha: 0.24),
+                blur: 18,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xAD0A1120), Color(0x8A0A1120)],
+                ),
+                borderColor: const Color(0x3DFFFFFF),
                 padding: const EdgeInsets.fromLTRB(11, 9, 9, 9),
                 child: Row(
                   children: [
