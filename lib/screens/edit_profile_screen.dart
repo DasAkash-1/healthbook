@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -215,23 +217,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       if (!_isDoctor) {
         final existing = medicalHistoryStore.historyFor(widget.user.id, widget.user.id);
+        final updatedHistory = MedicalHistory(
+          allergies: existing?.allergies ?? 'None known',
+          conditions: existing?.conditions ?? 'None',
+          surgeries: existing?.surgeries ?? 'None',
+          currentMedicines: existing?.currentMedicines ?? 'None',
+          updatedAt: DateTime.now(),
+          bloodGroup: _bloodGroup,
+          emergencyContactName: _ecNameCtrl.text.trim(),
+          emergencyContactRelationship: _ecRelCtrl.text.trim(),
+          emergencyContactPhone: _ecPhoneCtrl.text.trim(),
+          heightCm: double.tryParse(_heightCtrl.text.trim()),
+          weightKg: double.tryParse(_weightCtrl.text.trim()),
+        );
         medicalHistoryStore.save(
           patientId: widget.user.id,
           editorId: widget.user.id,
-          history: MedicalHistory(
-            allergies: existing?.allergies ?? 'None known',
-            conditions: existing?.conditions ?? 'None',
-            surgeries: existing?.surgeries ?? 'None',
-            currentMedicines: existing?.currentMedicines ?? 'None',
-            updatedAt: DateTime.now(),
-            bloodGroup: _bloodGroup,
-            emergencyContactName: _ecNameCtrl.text.trim(),
-            emergencyContactRelationship: _ecRelCtrl.text.trim(),
-            emergencyContactPhone: _ecPhoneCtrl.text.trim(),
-            heightCm: double.tryParse(_heightCtrl.text.trim()),
-            weightKg: double.tryParse(_weightCtrl.text.trim()),
-          ),
+          history: updatedHistory,
         );
+        if (!kUseDemoMode && Firebase.apps.isNotEmpty) {
+          await FirebaseFirestore.instance.collection('users').doc(widget.user.id).set({
+            'medicalHistory': {
+              'allergies': updatedHistory.allergies,
+              'conditions': updatedHistory.conditions,
+              'surgeries': updatedHistory.surgeries,
+              'currentMedicines': updatedHistory.currentMedicines,
+              'bloodGroup': updatedHistory.bloodGroup,
+              'emergencyContactName': updatedHistory.emergencyContactName,
+              'emergencyContactRelationship': updatedHistory.emergencyContactRelationship,
+              'emergencyContactPhone': updatedHistory.emergencyContactPhone,
+              'heightCm': updatedHistory.heightCm,
+              'weightKg': updatedHistory.weightKg,
+              'updatedAt': Timestamp.fromDate(updatedHistory.updatedAt),
+            },
+          }, SetOptions(merge: true));
+        }
       }
 
       if (!mounted) return;

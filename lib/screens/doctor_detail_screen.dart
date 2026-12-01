@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/app_models.dart';
@@ -225,7 +226,9 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
         ),
     ];
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: kCard,
       body: Column(
         children: [
@@ -236,13 +239,16 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
               children: [
                 // ELEGANT LIGHT-AZURE EDITORIAL TOP SECTION (no bleeding shadows!)
                 Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xFFEEF4FD), Color(0xFFF6F9FE)],
+                      colors: [Color(0xFFE7F0FD), Color(0xFFF2F6FE)],
                     ),
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+                    border: Border(
+                      bottom: BorderSide(color: kBorder.withValues(alpha: 0.7), width: 1),
+                    ),
                   ),
                   child: SafeArea(
                     bottom: false,
@@ -456,6 +462,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
             ),
         ],
       ),
+    ),
     );
   }
 
