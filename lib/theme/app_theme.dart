@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 
-// puro app er crisp iOS-inspired Material 3 theme
+// puro app er crisp iOS-inspired Material 3 theme (Plus Jakarta Sans font globally)
 class AppTheme {
   AppTheme._();
 
@@ -18,6 +19,10 @@ class AppTheme {
     colors: [Color(0xFFE5ECFA), kCanvas, kCanvas],
   );
 
+  // flutter test e offline HTTP fetch avoid korar jonno clean guard
+  static bool get _isFlutterTest =>
+      WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
       seedColor: kPrimaryBlue,
@@ -28,17 +33,41 @@ class AppTheme {
       brightness: Brightness.light,
     );
 
+    final bool useGoogleFont = !_isFlutterTest;
+    final String? appFontFamily =
+        useGoogleFont ? GoogleFonts.plusJakartaSans().fontFamily : null;
+    final baseTextTheme = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+    ).textTheme;
+
+    final TextTheme appTextTheme = useGoogleFont
+        ? GoogleFonts.plusJakartaSansTextTheme(baseTextTheme).apply(
+            bodyColor: kTextDark,
+            displayColor: kTextDark,
+          )
+        : baseTextTheme.apply(
+            bodyColor: kTextDark,
+            displayColor: kTextDark,
+          );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: kCanvas,
-      appBarTheme: const AppBarTheme(
+      fontFamily: appFontFamily,
+      fontFamilyFallback: const ['.SF Pro Text', 'SF Pro Display', 'Roboto'],
+      textTheme: appTextTheme,
+      primaryTextTheme: appTextTheme,
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: kTextDark,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
         titleTextStyle: TextStyle(
+          fontFamily: appFontFamily,
+          fontFamilyFallback: const ['.SF Pro Text', 'SF Pro Display', 'Roboto'],
           fontSize: 18,
           fontWeight: FontWeight.w800,
           color: kTextDark,
@@ -57,14 +86,14 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: kCard,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: kCard,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        labelStyle: const TextStyle(color: kTextSub, fontSize: 14),
-        hintStyle: const TextStyle(color: kTextMuted, fontSize: 14),
+        labelStyle: TextStyle(fontFamily: appFontFamily, color: kTextSub, fontSize: 14),
+        hintStyle: TextStyle(fontFamily: appFontFamily, color: kTextMuted, fontSize: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: kBorder),
@@ -90,7 +119,12 @@ class AppTheme {
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.1,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -101,13 +135,21 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           side: const BorderSide(color: kBorder, width: 1.2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: kPrimaryBlue,
-          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: appFontFamily,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(

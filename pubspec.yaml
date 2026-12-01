@@ -24,6 +24,7 @@ dependencies:
   http: ^1.6.0
   crypto: ^3.0.6
   pinput: ^6.0.2
+  google_fonts: ^8.2.1
 
 dev_dependencies:
   flutter_test:

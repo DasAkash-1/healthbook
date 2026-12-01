@@ -240,7 +240,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                         ),
                       ),
                     ),
-                    IosCircleButton(icon: CupertinoIcons.exclamationmark, onTap: _showPolicySheet),
+                    IosCircleButton(icon: CupertinoIcons.ellipsis, onTap: _showPolicySheet),
                   ],
                 ),
               ),

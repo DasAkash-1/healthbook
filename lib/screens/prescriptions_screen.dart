@@ -215,7 +215,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
             ),
           if (canView)
             PopupMenuButton<String>(
-              icon: const Icon(CupertinoIcons.ellipsis_circle, size: 21),
+              icon: const Icon(CupertinoIcons.ellipsis, size: 22),
               onSelected: (v) {
                 final Widget screen = switch (v) {
                   'tests' => TestResultsScreen(patientId: widget.patientId, isDoctor: widget.isDoctor),

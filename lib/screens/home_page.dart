@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/app_models.dart';
-import '../models/medical_history.dart';
 import '../services/auth_service.dart';
 import '../services/checkup_report_store.dart';
 import '../services/clinic_store.dart';
@@ -14,13 +13,13 @@ import '../services/reminder_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/bmi.dart';
 import '../utils/formatters.dart';
-import '../utils/photo_picker_helper.dart';
 import '../widgets/app_ui.dart';
 import 'bmi_screen.dart';
 import 'checkup_reports_screen.dart';
 import 'doctor_access_screen.dart';
 import 'doctor_detail_screen.dart';
 import 'doctor_directory_screen.dart';
+import 'edit_profile_screen.dart';
 import 'login_screen.dart';
 import 'medical_history_screen.dart';
 import 'my_appointments_screen.dart';
@@ -61,33 +60,6 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() {});
     final id = authService.currentUser?.id;
     if (id != null) reminderService.refreshFor(id);
-  }
-
-  // patient profile photo upload/update
-  Future<void> _changePhoto(AppUser user) async {
-    final picked = await pickProfilePhoto(context);
-    if (picked == null || !mounted) return;
-    try {
-      await authService.updateProfile(
-        email: _emailOf(user),
-        profile: UserProfile(
-          name: user.name,
-          phone: user.phone,
-          dateOfBirth: user.dateOfBirth ?? DateTime(1995, 1, 1),
-          profilePhotoPath: picked,
-          gender: user.gender,
-          homeAddress: user.homeAddress,
-        ),
-      );
-      if (mounted) {
-        setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile photo updated.')),
-        );
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-    }
   }
 
   // ---------------- HOME TAB (BLACK - BLUE - WHITE) ----------------
@@ -609,105 +581,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ---------------- PROFILE TAB ----------------
+  // ---------------- PROFILE TAB (MODERN iOS SETTINGS LAYOUT) ----------------
 
-  Future<void> _editProfile(AppUser user) async {
-    final nameCtrl = TextEditingController(text: user.name);
-    final phoneCtrl = TextEditingController(text: user.phone);
-    final addrCtrl = TextEditingController(text: user.homeAddress ?? '');
-    String gender = ['Male', 'Female', 'Other'].contains(user.gender) ? user.gender! : 'Other';
-
-    final hist = medicalHistoryStore.historyFor(user.id, user.id);
-    final bloodCtrl = TextEditingController(text: hist?.bloodGroup ?? 'O+');
-    final ecNameCtrl = TextEditingController(text: hist?.emergencyContactName ?? '');
-    final ecRelCtrl = TextEditingController(text: hist?.emergencyContactRelationship ?? '');
-    final ecPhoneCtrl = TextEditingController(text: hist?.emergencyContactPhone ?? '');
-    final hCtrl = TextEditingController(text: hist?.heightCm?.toString() ?? '');
-    final wCtrl = TextEditingController(text: hist?.weightKg?.toString() ?? '');
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setD) => AlertDialog(
-          title: const Text('Edit Profile & Vitals'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *')),
-                const SizedBox(height: 10),
-                TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone')),
-                const SizedBox(height: 10),
-                TextField(controller: addrCtrl, decoration: const InputDecoration(labelText: 'Address')),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: gender,
-                  items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
-                  onChanged: (v) => setD(() => gender = v ?? 'Other'),
-                  decoration: const InputDecoration(labelText: 'Gender'),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: bloodCtrl, decoration: const InputDecoration(labelText: 'Blood Group')),
-                const SizedBox(height: 10),
-                TextField(controller: ecNameCtrl, decoration: const InputDecoration(labelText: 'Emergency Contact')),
-                const SizedBox(height: 10),
-                TextField(controller: ecRelCtrl, decoration: const InputDecoration(labelText: 'Relationship')),
-                const SizedBox(height: 10),
-                TextField(controller: ecPhoneCtrl, decoration: const InputDecoration(labelText: 'Emergency Phone')),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(child: TextField(controller: hCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Height cm'))),
-                    const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: wCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Weight kg'))),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty) return;
-                await authService.updateProfile(
-                  email: _emailOf(user),
-                  profile: UserProfile(
-                    name: nameCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
-                    dateOfBirth: user.dateOfBirth ?? DateTime(1995, 1, 1),
-                    profilePhotoPath: user.profilePhotoPath,
-                    gender: gender,
-                    homeAddress: addrCtrl.text.trim(),
-                  ),
-                );
-                medicalHistoryStore.save(
-                  patientId: user.id,
-                  editorId: user.id,
-                  history: MedicalHistory(
-                    allergies: hist?.allergies ?? 'None known',
-                    conditions: hist?.conditions ?? 'None',
-                    surgeries: hist?.surgeries ?? 'None',
-                    currentMedicines: hist?.currentMedicines ?? 'None',
-                    updatedAt: DateTime.now(),
-                    bloodGroup: bloodCtrl.text.trim(),
-                    emergencyContactName: ecNameCtrl.text.trim(),
-                    emergencyContactRelationship: ecRelCtrl.text.trim(),
-                    emergencyContactPhone: ecPhoneCtrl.text.trim(),
-                    heightCm: double.tryParse(hCtrl.text.trim()),
-                    weightKg: double.tryParse(wCtrl.text.trim()),
-                  ),
-                );
-                if (!context.mounted) return;
-                Navigator.pop(ctx);
-                setState(() {});
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+  Future<void> _openEditProfile(AppUser user) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => EditProfileScreen(user: user)),
     );
+    if (saved == true && mounted) setState(() {});
   }
 
   Future<void> _changePassword(String email) async {
@@ -732,7 +613,12 @@ class _HomePageState extends State<HomePage> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              if (next.text != conf.text) return;
+              if (next.text != conf.text) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('New passwords do not match.')),
+                );
+                return;
+              }
               try {
                 await authService.changePassword(
                   email: email,
@@ -754,95 +640,307 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
+    cur.dispose();
+    next.dispose();
+    conf.dispose();
+  }
+
+  void _showTermsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: kCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Terms & Privacy Policy',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark)),
+            const SizedBox(height: 10),
+            const Text(
+              '• Your medical history, prescriptions, and lab reports remain private until you explicitly grant a doctor access.\n'
+              '• All appointment payments are verified by 6-digit Email OTP and automatically refunded if declined or cancelled early.\n'
+              '• Healthbook supports digital clinic workflows and does not replace emergency medical care.',
+              style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _logout() {
+    authService.logout();
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
+  Widget _settingsRow({
+    required IconData icon,
+    required String title,
+    String? trailingText,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        child: Row(
+          children: [
+            Icon(icon, size: 21, color: kInkBlack),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: kTextDark,
+                ),
+              ),
+            ),
+            if (trailingText != null && trailingText.isNotEmpty) ...[
+              Text(
+                trailingText,
+                style: const TextStyle(fontSize: 13, color: kTextMuted, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 6),
+            ],
+            const Icon(CupertinoIcons.chevron_right, size: 16, color: kTextMuted),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _profileTab() {
     final user = authService.currentUser;
     if (user == null) return const SizedBox.shrink();
     final email = _emailOf(user);
+    final hist = medicalHistoryStore.historyFor(user.id, user.id);
+    final blood = hist?.bloodGroup.trim().isNotEmpty == true ? hist!.bloodGroup : '';
+    final shortId = user.id.length > 10 ? user.id.substring(0, 10).toUpperCase() : user.id.toUpperCase();
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  ProfileAvatar(
-                    name: user.name,
-                    photoPath: user.profilePhotoPath,
-                    radius: 46,
-                    onEditTap: () => _changePhoto(user),
+          // Top Header: Left "Profile" + Right red "Logout" (matching reference!)
+          Row(
+            children: [
+              const Text(
+                'Profile',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: kTextDark,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: _logout,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                  child: Text(
+                    'Logout',
+                    style: TextStyle(
+                      color: kTextDanger,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(user.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  Text(email, style: const TextStyle(color: kTextSub, fontSize: 13.5)),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          // Centered Avatar + Floating Modern "[square_pencil] Edit" Pill
+          Center(
+            child: Column(
+              children: [
+                GestureDetector(
+                  onTap: () => _openEditProfile(user),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.bottomCenter,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: () => _changePhoto(user),
-                        icon: const Icon(CupertinoIcons.camera, size: 17),
-                        label: const Text('Upload Photo'),
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: kCard,
+                          boxShadow: [
+                            BoxShadow(
+                              color: kInkBlack.withValues(alpha: 0.08),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: ProfileAvatar(
+                          name: user.name,
+                          photoPath: user.profilePhotoPath,
+                          radius: 46,
+                        ),
                       ),
-                      const SizedBox(width: 10),
-                      ElevatedButton.icon(
-                        onPressed: () => _editProfile(user),
-                        style: ElevatedButton.styleFrom(minimumSize: const Size(0, 44)),
-                        icon: const Icon(CupertinoIcons.pencil, size: 17),
-                        label: const Text('Edit Info'),
+                      Positioned(
+                        bottom: -10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: kCard,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: kBorder),
+                            boxShadow: [
+                              BoxShadow(
+                                color: kInkBlack.withValues(alpha: 0.08),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(CupertinoIcons.square_pencil, size: 13, color: kPrimaryBlue),
+                              SizedBox(width: 4),
+                              Text(
+                                'Edit',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: kPrimaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _EmergencyCard(patientId: user.id),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(CupertinoIcons.creditcard_fill, color: kInkBlack, size: 21),
-                  title: const Text('Payment Receipts', style: TextStyle(fontWeight: FontWeight.w700)),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => _open(PaymentHistoryScreen(userId: user.id, isDoctor: false)),
                 ),
-                const Divider(height: 1, color: kBorder),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.shield_lefthalf_fill, color: kInkBlack, size: 21),
-                  title: const Text('Doctor Access & Privacy', style: TextStyle(fontWeight: FontWeight.w700)),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => _open(DoctorAccessScreen(patientId: user.id)),
+                const SizedBox(height: 20),
+                Text(
+                  user.name,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: kTextDark,
+                    letterSpacing: -0.4,
+                  ),
                 ),
-                const Divider(height: 1, color: kBorder),
-                ListTile(
-                  leading: const Icon(CupertinoIcons.lock_fill, color: kInkBlack, size: 21),
-                  title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w700)),
-                  trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-                  onTap: () => _changePassword(email),
+                const SizedBox(height: 3),
+                Text(
+                  email,
+                  style: const TextStyle(fontSize: 13, color: kTextSub),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: kInkBlack,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.checkmark_seal_fill, size: 14, color: Colors.white),
+                      const SizedBox(width: 6),
+                      Text(
+                        blood.isNotEmpty ? 'Healthbook ID • $blood' : 'Healthbook ID • $shortId',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          OutlinedButton.icon(
-            onPressed: () {
-              authService.logout();
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (_) => false,
-              );
-            },
-            style: OutlinedButton.styleFrom(foregroundColor: kTextDanger),
-            icon: const Icon(CupertinoIcons.square_arrow_right, size: 18),
-            label: const Text('Log out'),
+          const SizedBox(height: 22),
+
+          _EmergencyCard(patientId: user.id),
+          const SizedBox(height: 20),
+
+          const Text(
+            'Settings',
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+              color: kTextDark,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Unified crisp white Settings group (matching reference!)
+          Container(
+            decoration: BoxDecoration(
+              color: kCard,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: kBorder),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                _settingsRow(
+                  icon: CupertinoIcons.person,
+                  title: 'Personal Information',
+                  onTap: () => _openEditProfile(user),
+                ),
+                const Divider(height: 1, indent: 52, color: kBorder),
+                _settingsRow(
+                  icon: CupertinoIcons.heart,
+                  title: 'Medical History & Vitals',
+                  trailingText: blood.isNotEmpty ? blood : null,
+                  onTap: () => _open(MedicalHistoryScreen(patientId: user.id)),
+                ),
+                const Divider(height: 1, indent: 52, color: kBorder),
+                _settingsRow(
+                  icon: CupertinoIcons.doc_text,
+                  title: 'Payment Receipts',
+                  onTap: () => _open(PaymentHistoryScreen(userId: user.id, isDoctor: false)),
+                ),
+                const Divider(height: 1, indent: 52, color: kBorder),
+                _settingsRow(
+                  icon: CupertinoIcons.shield,
+                  title: 'Doctor Access & Privacy',
+                  onTap: () => _open(DoctorAccessScreen(patientId: user.id)),
+                ),
+                const Divider(height: 1, indent: 52, color: kBorder),
+                _settingsRow(
+                  icon: CupertinoIcons.lock,
+                  title: 'Change Password',
+                  onTap: () => _changePassword(email),
+                ),
+                const Divider(height: 1, indent: 52, color: kBorder),
+                _settingsRow(
+                  icon: CupertinoIcons.doc_plaintext,
+                  title: 'Terms & Privacy Policy',
+                  onTap: _showTermsSheet,
+                ),
+              ],
+            ),
           ),
         ],
       ),

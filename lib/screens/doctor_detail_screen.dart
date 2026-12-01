@@ -232,7 +232,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                       ),
                     ),
                     IosCircleButton(
-                      icon: CupertinoIcons.info,
+                      icon: CupertinoIcons.ellipsis,
                       onTap: _showChamberSheet,
                     ),
                   ],
