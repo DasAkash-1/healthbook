@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../utils/app_colors.dart';
 
-// asset, base64 data URI, network URL ar local file path theke ImageProvider banay
 ImageProvider? resolvePhotoProvider(String? photoPath) {
   final path = photoPath?.trim() ?? '';
   if (path.isEmpty) return null;
@@ -37,7 +37,45 @@ String _initialsOf(String name) {
   return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }
 
-// gol circular avatar (header, list cards, profile edit)
+// Reusable iOS frosted-glass blur container (BackdropFilter + crisp hairline rim)
+class GlassSurface extends StatelessWidget {
+  final Widget child;
+  final double borderRadius;
+  final double blur;
+  final Color tint;
+  final Color borderColor;
+  final EdgeInsetsGeometry? padding;
+
+  const GlassSurface({
+    super.key,
+    required this.child,
+    this.borderRadius = 22,
+    this.blur = 14,
+    this.tint = const Color(0x660D1117),
+    this.borderColor = const Color(0x3DFFFFFF),
+    this.padding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class ProfileAvatar extends StatelessWidget {
   final String name;
   final String? photoPath;
@@ -80,7 +118,6 @@ class ProfileAvatar extends StatelessWidget {
 
     if (onEditTap == null) return circle;
 
-    // profile photo change korar crisp iOS camera badge
     return GestureDetector(
       onTap: onEditTap,
       child: Stack(
@@ -106,7 +143,6 @@ class ProfileAvatar extends StatelessWidget {
   }
 }
 
-// boro rounded-square doctor portrait (Doctor Profile & Directory cards e same image boro kore dekhabe)
 class DoctorPortrait extends StatelessWidget {
   final String name;
   final String? photoPath;
@@ -151,7 +187,6 @@ class DoctorPortrait extends StatelessWidget {
   }
 }
 
-// Apple iOS style hairline circular icon button (no loud solid colored backgrounds!)
 class IosCircleButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
@@ -188,7 +223,6 @@ class IosCircleButton extends StatelessWidget {
   }
 }
 
-// clean iOS pill status tag
 class StatusPill extends StatelessWidget {
   final String label;
   final Color bg;
@@ -220,7 +254,6 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-// section title + right action link
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? actionLabel;
@@ -266,7 +299,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-// Apple iOS style floating capsule bottom navigation bar (dark obsidian or crisp white)
+// Apple iOS frosted-glass floating capsule bottom navigation bar
 class FloatingIosNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -290,12 +323,8 @@ class FloatingIosNavBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
         child: Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
-            color: darkPill ? kInkBlack : kCard,
             borderRadius: BorderRadius.circular(36),
-            border: darkPill ? null : Border.all(color: kBorder),
             boxShadow: [
               BoxShadow(
                 color: kInkBlack.withValues(alpha: darkPill ? 0.18 : 0.08),
@@ -304,54 +333,72 @@ class FloatingIosNavBar extends StatelessWidget {
               ),
             ],
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(items.length, (i) {
-              final sel = i == currentIndex;
-              final item = items[i];
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onTap(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: sel ? 16 : 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: sel
-                        ? activeColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        sel ? item.activeIcon : item.icon,
-                        size: 21,
-                        color: sel
-                            ? Colors.white
-                            : (darkPill
-                                ? Colors.white.withValues(alpha: 0.65)
-                                : kTextSub),
-                      ),
-                      if (sel) ...[
-                        const SizedBox(width: 7),
-                        Text(
-                          item.label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(36),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                height: 64,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: darkPill
+                      ? kInkBlack.withValues(alpha: 0.88)
+                      : kCard.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(36),
+                  border: Border.all(
+                    color: darkPill ? Colors.white.withValues(alpha: 0.12) : kBorder,
+                    width: 1,
                   ),
                 ),
-              );
-            }),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: List.generate(items.length, (i) {
+                    final sel = i == currentIndex;
+                    final item = items[i];
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onTap(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: sel ? 16 : 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sel ? activeColor : Colors.transparent,
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              sel ? item.activeIcon : item.icon,
+                              size: 21,
+                              color: sel
+                                  ? Colors.white
+                                  : (darkPill
+                                      ? Colors.white.withValues(alpha: 0.68)
+                                      : kTextSub),
+                            ),
+                            if (sel) ...[
+                              const SizedBox(width: 7),
+                              Text(
+                                item.label,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -359,7 +406,6 @@ class FloatingIosNavBar extends StatelessWidget {
   }
 }
 
-// clean empty state box (bare bold iOS icon, no loud solid icon badge)
 class EmptyStateBox extends StatelessWidget {
   final IconData icon;
   final String title;

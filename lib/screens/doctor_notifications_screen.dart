@@ -5,6 +5,7 @@ import '../models/app_models.dart';
 import '../services/clinic_store.dart';
 import '../services/payment_service.dart';
 import '../services/prescription_store.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
@@ -12,10 +13,10 @@ import '../widgets/approval_note_dialog.dart';
 import '../widgets/reason_dialog.dart';
 import 'prescriptions_screen.dart';
 
-// Doctor Notifications Hub — Booking Requests, Upcoming Patient Reminders & Recent Updates
+// Doctor Notifications Hub — Booking Requests, Upcoming Patient Reminders & Cancelled Visits
 class DoctorNotificationsScreen extends StatefulWidget {
   final String doctorId;
-  final int initialFilter; // 0 = All, 1 = Requests, 2 = Reminders
+  final int initialFilter;
 
   const DoctorNotificationsScreen({
     super.key,
@@ -40,15 +41,11 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     final diff = start.difference(now);
     if (diff.inMinutes <= 0) return 'Starting now';
     if (diff.inMinutes < 60) return 'In ${diff.inMinutes} min';
-    if (start.year == now.year &&
-        start.month == now.month &&
-        start.day == now.day) {
+    if (start.year == now.year && start.month == now.month && start.day == now.day) {
       return 'Today • ${_formatAmPm(start)}';
     }
     final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    if (start.year == tomorrow.year &&
-        start.month == tomorrow.month &&
-        start.day == tomorrow.day) {
+    if (start.year == tomorrow.year && start.month == tomorrow.month && start.day == tomorrow.day) {
       return 'Tomorrow • ${_formatAmPm(start)}';
     }
     return '${formatDay(start)} • ${_formatAmPm(start)}';
@@ -92,11 +89,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
       if (!mounted) return;
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(a.isRefunded
-              ? 'Request declined & patient fee refunded.'
-              : 'Request declined.'),
-        ),
+        SnackBar(content: Text(a.isRefunded ? 'Request declined & patient refunded.' : 'Request declined.')),
       );
     } on BookingException catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
@@ -124,13 +117,13 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text('Notifications & Reminders',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark)),
+            Text('Notifications & Reminders',
+                style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             const Text(
-              '• Booking Requests appear instantly when a patient books and pays for an open slot.\n'
-              '• Upcoming Reminders track approved patient visits in chronological order so you never miss a session.\n'
-              '• Cancelled slots show the patient\'s note and reopen automatically on your schedule.',
+              '• Booking Requests appear immediately when a patient books and pays for an open slot.\n'
+              '• Patient Reminders list upcoming approved sessions chronologically.\n'
+              '• Cancelled visits display the patient\'s note and reopen the slot on your schedule.',
               style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
             ),
           ],
@@ -174,26 +167,13 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
               child: Row(
                 children: [
-                  IosCircleButton(
-                    icon: CupertinoIcons.chevron_back,
-                    onTap: () => Navigator.pop(context),
+                  IosCircleButton(icon: CupertinoIcons.chevron_back, onTap: () => Navigator.pop(context)),
+                  Expanded(
+                    child: Text('Notifications',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700)),
                   ),
-                  const Expanded(
-                    child: Text(
-                      'Notifications',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: kTextDark,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ),
-                  IosCircleButton(
-                    icon: CupertinoIcons.ellipsis,
-                    onTap: _showGuideSheet,
-                  ),
+                  IosCircleButton(icon: CupertinoIcons.ellipsis, onTap: _showGuideSheet),
                 ],
               ),
             ),
@@ -223,24 +203,21 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       icon: CupertinoIcons.bell,
                       title: _filter == 1
                           ? 'No pending requests'
-                          : (_filter == 2
-                              ? 'No upcoming reminders'
-                              : 'All caught up'),
-                      subtitle:
-                          'New patient booking requests and upcoming visit reminders will appear here.',
-                      accentColor: kIndigoDark,
+                          : (_filter == 2 ? 'No upcoming reminders' : 'All caught up'),
+                      subtitle: 'New patient booking requests and upcoming visit reminders will appear here.',
+                      accentColor: kPrimaryBlue,
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(20, 2, 20, 28),
                       children: [
                         if (showRequests && requests.isNotEmpty) ...[
-                          _sectionTitle('Booking Requests', requests.length, kIndigoAccent),
+                          _sectionTitle('Booking Requests', requests.length, kPrimaryBlue),
                           const SizedBox(height: 10),
                           for (final a in requests) _requestCard(a),
                           const SizedBox(height: 16),
                         ],
                         if (showReminders && reminders.isNotEmpty) ...[
-                          _sectionTitle('Patient Reminders', reminders.length, kIndigoDark),
+                          _sectionTitle('Patient Reminders', reminders.length, kInkBlack),
                           const SizedBox(height: 10),
                           for (final a in reminders) _reminderCard(a, now),
                           const SizedBox(height: 16),
@@ -269,20 +246,15 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(
-            color: active ? kIndigoDark : Colors.transparent,
+            color: active ? kInkBlack : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
           ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: active ? Colors.white : kTextSub,
-            ),
-          ),
+          child: Text(label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
         ),
       ),
     );
@@ -290,15 +262,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
 
   Widget _sectionTitle(String title, int count, Color badgeColor) => Row(
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: kTextDark,
-              letterSpacing: -0.2,
-            ),
-          ),
+          Text(title, style: AppTheme.display(fontSize: 16.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -306,14 +270,8 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
               color: badgeColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(
-              '$count',
-              style: TextStyle(
-                color: badgeColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            child: Text('$count',
+                style: TextStyle(color: badgeColor, fontSize: 12, fontWeight: FontWeight.w800)),
           ),
         ],
       );
@@ -336,15 +294,11 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 15.5, color: kTextDark)),
+                        Text(name, style: AppTheme.display(fontSize: 16, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
-                        Text(
-                          '${formatDay(a.start)} • ${_formatAmPm(a.start)}',
-                          style: const TextStyle(
-                              fontSize: 13, color: kIndigoAccent, fontWeight: FontWeight.w700),
-                        ),
+                        Text('${formatDay(a.start)} • ${_formatAmPm(a.start)}',
+                            style: const TextStyle(
+                                fontSize: 12.5, color: kPrimaryBlue, fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
@@ -353,8 +307,8 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       label: a.isPaid
                           ? '${formatBdt(a.consultationFee)} • Paid'
                           : formatBdt(a.consultationFee),
-                      bg: a.isPaid ? kIndigoSoft : kCanvas,
-                      fg: a.isPaid ? kIndigoDark : kTextSub,
+                      bg: a.isPaid ? kPrimaryBlueSoft : kCanvas,
+                      fg: a.isPaid ? kPrimaryBlue : kTextSub,
                     ),
                 ],
               ),
@@ -363,25 +317,16 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: kCanvas,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(14)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (a.visitType.isNotEmpty)
-                        Text(
-                          'Visit type: ${a.visitType}',
-                          style: const TextStyle(
-                              fontSize: 12.5, fontWeight: FontWeight.w700, color: kTextDark),
-                        ),
+                        Text('Visit type: ${a.visitType}',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kTextDark)),
                       if (a.note.isNotEmpty) ...[
                         if (a.visitType.isNotEmpty) const SizedBox(height: 3),
-                        Text(
-                          a.note,
-                          style: const TextStyle(fontSize: 12.5, color: kTextSub, height: 1.35),
-                        ),
+                        Text(a.note, style: const TextStyle(fontSize: 12.5, color: kTextSub, height: 1.35)),
                       ],
                     ],
                   ),
@@ -394,9 +339,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                     child: OutlinedButton(
                       onPressed: () => _reject(a),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: kTextDanger,
-                        minimumSize: const Size(0, 42),
-                      ),
+                          foregroundColor: kTextDanger, minimumSize: const Size(0, 42)),
                       child: const Text('Decline'),
                     ),
                   ),
@@ -405,9 +348,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                     child: ElevatedButton(
                       onPressed: () => _approve(a),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: kIndigoDark,
-                        minimumSize: const Size(0, 42),
-                      ),
+                          backgroundColor: kInkBlack, minimumSize: const Size(0, 42)),
                       child: const Text('Approve'),
                     ),
                   ),
@@ -423,9 +364,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
   Widget _reminderCard(Appointment a, DateTime now) {
     final name = a.patientName.isEmpty ? 'Patient' : a.patientName;
     final hasAccess = prescriptionStore.hasAccess(a.patientId, widget.doctorId);
-    final isToday = a.start.year == now.year &&
-        a.start.month == now.month &&
-        a.start.day == now.day;
+    final isToday = a.start.year == now.year && a.start.month == now.month && a.start.day == now.day;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -436,10 +375,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
               ? () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => PrescriptionsScreen(
-                        patientId: a.patientId,
-                        isDoctor: true,
-                      ),
+                      builder: (_) => PrescriptionsScreen(patientId: a.patientId, isDoctor: true),
                     ),
                   ).then((_) {
                     if (mounted) setState(() {});
@@ -458,16 +394,13 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              name,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 15, color: kTextDark),
-                            ),
+                            child: Text(name,
+                                style: AppTheme.display(fontSize: 15.5, fontWeight: FontWeight.w700)),
                           ),
                           StatusPill(
                             label: _relativeTiming(a.start, now),
-                            bg: isToday ? kOrangeSoft : kIndigoSoft,
-                            fg: isToday ? kOrange : kIndigoDark,
+                            bg: isToday ? kPrimaryBlueSoft : kCanvas,
+                            fg: isToday ? kPrimaryBlue : kTextSub,
                           ),
                         ],
                       ),
@@ -480,13 +413,10 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                         const SizedBox(height: 6),
                         const Row(
                           children: [
-                            Icon(CupertinoIcons.doc_text, size: 13.5, color: kIndigoAccent),
+                            Icon(CupertinoIcons.doc_text, size: 13.5, color: kPrimaryBlue),
                             SizedBox(width: 4),
-                            Text(
-                              'Tap to open prescriptions & records',
-                              style: TextStyle(
-                                  fontSize: 12, color: kIndigoAccent, fontWeight: FontWeight.w700),
-                            ),
+                            Text('Tap to open prescriptions & records',
+                                style: TextStyle(fontSize: 12, color: kPrimaryBlue, fontWeight: FontWeight.w700)),
                           ],
                         ),
                       ],
@@ -520,15 +450,11 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '$name cancelled ${formatDay(a.start)} • ${_formatAmPm(a.start)}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 13.5, color: kTextDark),
-                    ),
+                    Text('$name cancelled ${formatDay(a.start)} • ${_formatAmPm(a.start)}',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: kTextDark)),
                     if (a.reason.isNotEmpty) ...[
                       const SizedBox(height: 3),
-                      Text('Reason: ${a.reason}',
-                          style: const TextStyle(fontSize: 12.5, color: kTextSub)),
+                      Text('Reason: ${a.reason}', style: const TextStyle(fontSize: 12.5, color: kTextSub)),
                     ],
                   ],
                 ),

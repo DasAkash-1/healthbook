@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/app_colors.dart';
 
-// puro app er crisp iOS-inspired Material 3 theme (Plus Jakarta Sans font globally)
+// puro app er crisp iOS-inspired Material 3 theme
+// Display highlights: Space Grotesk | Body & UI: Plus Jakarta Sans
 class AppTheme {
   AppTheme._();
 
@@ -12,6 +13,12 @@ class AppTheme {
     colors: [kIndigoDark, kIndigoMid],
   );
 
+  static const LinearGradient electricBlueGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF4B8BFF), kPrimaryBlue],
+  );
+
   static const LinearGradient softBlueBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -19,9 +26,35 @@ class AppTheme {
     colors: [Color(0xFFE5ECFA), kCanvas, kCanvas],
   );
 
-  // flutter test e offline HTTP fetch avoid korar jonno clean guard
   static bool get _isFlutterTest =>
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
+
+  // Bold geometric display font (Space Grotesk) — hero titles, KPI numbers & highlights
+  static TextStyle display({
+    double fontSize = 24,
+    FontWeight fontWeight = FontWeight.w700,
+    Color color = kTextDark,
+    double? letterSpacing,
+    double? height,
+  }) {
+    final ls = letterSpacing ?? (fontSize >= 22 ? -0.6 : -0.3);
+    if (_isFlutterTest) {
+      return TextStyle(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        letterSpacing: ls,
+        height: height,
+      );
+    }
+    return GoogleFonts.spaceGrotesk(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      letterSpacing: ls,
+      height: height,
+    );
+  }
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
