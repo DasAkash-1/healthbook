@@ -7,21 +7,87 @@ import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
 import '../services/payment_service.dart';
 import '../services/prescription_store.dart';
-import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/approval_note_dialog.dart';
 import '../widgets/reason_dialog.dart';
+import 'doctor_notifications_screen.dart';
+import 'doctor_patients_tab.dart';
+import 'doctor_schedule_tab.dart';
 import 'edit_profile_screen.dart';
 import 'login_screen.dart';
 import 'payment_history_screen.dart';
 import 'prescriptions_screen.dart';
 
-const int _firstHour = 8;
-const int _lastHour = 16;
+// Shared doctor helpers used by Schedule & Patients tabs
+String formatDoctorAmPm(DateTime dt) {
+  final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+  return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
+}
 
-// Dark Indigo - White Doctor Portal (Requests, Schedule & Fees, Patients, Profile + Photo Upload)
+int doctorAlertCount(String doctorId) {
+  final now = DateTime.now();
+  int count = 0;
+  for (final a in clinicStore.appointmentsForDoctor(doctorId)) {
+    if (a.status == AppointmentStatus.pending && a.end.isAfter(now)) {
+      count++;
+    } else if (a.status == AppointmentStatus.approved &&
+        a.end.isAfter(now) &&
+        a.start.year == now.year &&
+        a.start.month == now.month &&
+        a.start.day == now.day) {
+      count++;
+    }
+  }
+  return count;
+}
+
+int _totalDoctorPatients(String doctorId) {
+  final ids = <String>{...prescriptionStore.patientsGrantingAccess(doctorId)};
+  for (final a in clinicStore.appointmentsForDoctor(doctorId)) {
+    if (a.patientId.isNotEmpty) ids.add(a.patientId);
+  }
+  return ids.length;
+}
+
+// Reusable Notification Bell with live unread dot badge
+class DoctorBellButton extends StatelessWidget {
+  final int alertCount;
+  final VoidCallback onTap;
+
+  const DoctorBellButton({
+    super.key,
+    required this.alertCount,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IosCircleButton(icon: CupertinoIcons.bell, onTap: onTap),
+        if (alertCount > 0)
+          Positioned(
+            right: 2,
+            top: 2,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: kTextDanger,
+                shape: BoxShape.circle,
+                border: Border.all(color: kCard, width: 1.8),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// Dark Indigo - White Doctor Portal Shell (Home, Schedule, Patients, Profile)
 class DoctorHomePage extends StatefulWidget {
   const DoctorHomePage({super.key});
 
@@ -45,49 +111,51 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openNotifications(String doctorId, {int initialFilter = 0}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DoctorNotificationsScreen(
+          doctorId: doctorId,
+          initialFilter: initialFilter,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final doctorId = authService.currentUser?.id ?? '';
-    final titles = ['Clinical Queue', 'Schedule & Fees', 'Shared Patients', 'Doctor Profile'];
 
     final body = switch (_tab) {
-      0 => _RequestsTab(doctorId: doctorId),
-      1 => _ScheduleTab(doctorId: doctorId),
-      2 => _PatientsTab(doctorId: doctorId),
+      0 => _DashboardTab(
+          doctorId: doctorId,
+          onSwitchTab: (i) => setState(() => _tab = i),
+          onOpenNotifications: ({int initialFilter = 0}) =>
+              _openNotifications(doctorId, initialFilter: initialFilter),
+        ),
+      1 => DoctorScheduleTab(
+          doctorId: doctorId,
+          onOpenNotifications: () => _openNotifications(doctorId),
+        ),
+      2 => DoctorPatientsTab(
+          doctorId: doctorId,
+          onOpenNotifications: () => _openNotifications(doctorId),
+        ),
       _ => _ProfileTab(doctorId: doctorId),
     };
 
     return Scaffold(
       extendBody: true,
-      appBar: (_tab == 0 || _tab == 3)
-          ? null
-          : AppBar(
-              title: Text(titles[_tab]),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: IosCircleButton(
-                    icon: CupertinoIcons.creditcard,
-                    size: 38,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PaymentHistoryScreen(userId: doctorId, isDoctor: true),
-                      ),
-                    ).then((_) {
-                      if (mounted) setState(() {});
-                    }),
-                  ),
-                ),
-              ],
-            ),
+      backgroundColor: kCanvas,
       body: body,
       bottomNavigationBar: FloatingIosNavBar(
         currentIndex: _tab,
         activeColor: kIndigoAccent,
         onTap: (i) => setState(() => _tab = i),
         items: const [
-          (icon: CupertinoIcons.tray, activeIcon: CupertinoIcons.tray_fill, label: 'Queue'),
+          (icon: CupertinoIcons.house, activeIcon: CupertinoIcons.house_fill, label: 'Home'),
           (icon: CupertinoIcons.calendar, activeIcon: CupertinoIcons.calendar, label: 'Schedule'),
           (icon: CupertinoIcons.person_2, activeIcon: CupertinoIcons.person_2_fill, label: 'Patients'),
           (icon: CupertinoIcons.person, activeIcon: CupertinoIcons.person_fill, label: 'Profile'),
@@ -97,22 +165,31 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
   }
 }
 
-// ---------------- REQUESTS TAB ----------------
+// ---------------- DASHBOARD TAB ----------------
 
-class _RequestsTab extends StatefulWidget {
+class _DashboardTab extends StatefulWidget {
   final String doctorId;
-  const _RequestsTab({required this.doctorId});
+  final ValueChanged<int> onSwitchTab;
+  final Future<void> Function({int initialFilter}) onOpenNotifications;
+
+  const _DashboardTab({
+    required this.doctorId,
+    required this.onSwitchTab,
+    required this.onOpenNotifications,
+  });
 
   @override
-  State<_RequestsTab> createState() => _RequestsTabState();
+  State<_DashboardTab> createState() => _DashboardTabState();
 }
 
-class _RequestsTabState extends State<_RequestsTab> {
+class _DashboardTabState extends State<_DashboardTab> {
+  int _queueTab = 0;
+
   Future<void> _approve(Appointment a) async {
     final note = await askForApprovalNote(
       context,
       patientName: a.patientName.isEmpty ? 'The patient' : a.patientName,
-      when: '${formatDay(a.start)} • ${formatSlot(a.start)}',
+      when: '${formatDay(a.start)} • ${formatDoctorAmPm(a.start)}',
     );
     if (!mounted || note == null) return;
     try {
@@ -126,12 +203,12 @@ class _RequestsTabState extends State<_RequestsTab> {
   Future<void> _reject(Appointment a) async {
     final reason = await askForReason(
       context,
-      title: 'Reject this request?',
+      title: 'Decline this request?',
       message: a.isPaid
-          ? 'The patient will see your reason and receive an automatic refund.'
+          ? 'The patient will see your reason and receive an automatic 100% refund.'
           : 'The patient will see your reason.',
       options: kDoctorRejectReasons,
-      confirmLabel: 'Reject request',
+      confirmLabel: 'Decline',
     );
     if (!mounted || reason == null) return;
     try {
@@ -151,149 +228,389 @@ class _RequestsTabState extends State<_RequestsTab> {
     final user = authService.currentUser;
     final doc = clinicStore.doctorById(widget.doctorId);
     final summary = clinicStore.summaryForDoctor(widget.doctorId);
-    final earnings = paymentService.totalEarningsForDoctor(widget.doctorId);
-    final all = clinicStore.appointmentsForDoctor(widget.doctorId);
+    final alerts = doctorAlertCount(widget.doctorId);
+    final patientTotal = _totalDoctorPatients(widget.doctorId);
     final now = DateTime.now();
+    final openToday = clinicStore
+        .availableSlotsOn(widget.doctorId, DateTime(now.year, now.month, now.day))
+        .length;
+
+    final all = clinicStore.appointmentsForDoctor(widget.doctorId);
     final pending = all.where((a) => a.status == AppointmentStatus.pending).toList();
     final approved = all.where((a) => a.status == AppointmentStatus.approved).toList();
-    final cancelled = all.where((a) => a.status == AppointmentStatus.cancelled && a.end.isAfter(now)).toList();
+    final cancelled = all
+        .where((a) => a.status == AppointmentStatus.cancelled && a.end.isAfter(now))
+        .toList();
 
-    return Column(
-      children: [
-        // Dark Indigo executive header
-        Container(
-          padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 14, 20, 22),
-          decoration: const BoxDecoration(
-            gradient: AppTheme.indigoHeader,
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+    final shownQueue = switch (_queueTab) { 0 => pending, 1 => approved, _ => cancelled };
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: [0.0, 0.30, 1.0],
+          colors: [Color(0xFFE7ECFB), kCanvas, kCanvas],
+        ),
+      ),
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
+          children: [
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => widget.onSwitchTab(3),
+                  child: ProfileAvatar(
+                    name: doc?.name ?? user?.name ?? 'Dr',
+                    photoPath: (doc?.profilePhotoPath.isNotEmpty == true)
+                        ? doc!.profilePhotoPath
+                        : user?.profilePhotoPath,
+                    radius: 23,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Welcome back',
+                          style: TextStyle(fontSize: 12.5, color: kTextSub, fontWeight: FontWeight.w600)),
+                      Text(
+                        doc?.name ?? user?.name ?? 'Doctor',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark, letterSpacing: -0.3),
+                      ),
+                    ],
+                  ),
+                ),
+                DoctorBellButton(alertCount: alerts, onTap: () => widget.onOpenNotifications()),
+              ],
+            ),
+            const SizedBox(height: 18),
+
+            _nextVisitCard(summary.nextVisit),
+            const SizedBox(height: 16),
+
+            Row(
+              children: [
+                Expanded(
+                  child: _bentoTile(
+                    label: 'Visits Today',
+                    value: '${summary.visitsToday}',
+                    sub: 'Scheduled sessions',
+                    icon: CupertinoIcons.calendar_today,
+                    highlighted: false,
+                    onTap: () => widget.onSwitchTab(1),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _bentoTile(
+                    label: 'Requests',
+                    value: '${summary.pendingRequests}',
+                    sub: summary.pendingRequests > 0 ? 'Needs approval' : 'All reviewed',
+                    icon: CupertinoIcons.bell_fill,
+                    highlighted: summary.pendingRequests > 0,
+                    onTap: () => widget.onOpenNotifications(initialFilter: 1),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _bentoTile(
+                    label: 'My Patients',
+                    value: '$patientTotal',
+                    sub: 'Active roster',
+                    icon: CupertinoIcons.person_2_fill,
+                    highlighted: false,
+                    onTap: () => widget.onSwitchTab(2),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _bentoTile(
+                    label: 'Open Today',
+                    value: '$openToday',
+                    sub: 'Bookable slots',
+                    icon: CupertinoIcons.clock_fill,
+                    highlighted: false,
+                    onTap: () => widget.onSwitchTab(1),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+
+            SectionHeader(
+              title: 'Appointments',
+              actionLabel: 'Notifications',
+              actionColor: kIndigoAccent,
+              onAction: () => widget.onOpenNotifications(),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: kCard,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: kBorder),
+              ),
+              child: Row(
+                children: [
+                  _queuePill(0, 'Pending (${pending.length})'),
+                  _queuePill(1, 'Approved (${approved.length})'),
+                  _queuePill(2, 'Cancelled (${cancelled.length})'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            if (shownQueue.isEmpty)
+              EmptyStateBox(
+                icon: _queueTab == 0 ? CupertinoIcons.checkmark_seal : CupertinoIcons.calendar,
+                title: _queueTab == 0
+                    ? 'No pending requests'
+                    : (_queueTab == 1 ? 'No approved visits yet' : 'No cancelled visits'),
+                subtitle: _queueTab == 0
+                    ? 'Open slots in the Schedule tab so patients can book and pay.'
+                    : 'Appointments in this category will appear here.',
+                actionLabel: _queueTab == 0 ? 'Manage Schedule' : null,
+                onAction: _queueTab == 0 ? () => widget.onSwitchTab(1) : null,
+                accentColor: kIndigoDark,
+              )
+            else
+              for (final a in shownQueue) _appointmentCard(a),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _nextVisitCard(Appointment? next) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [kIndigoDark, kIndigoMid],
+        ),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: kIndigoDark.withValues(alpha: 0.16),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
+        ],
+      ),
+      child: next == null
+          ? Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('UPCOMING SESSION',
+                          style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.65),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0)),
+                      const SizedBox(height: 6),
+                      const Text('No upcoming visits yet',
+                          style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text('Open your daily slots so patients can book with you.',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13)),
+                      const SizedBox(height: 14),
+                      ElevatedButton(
+                        onPressed: () => widget.onSwitchTab(1),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: kIndigoDark,
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        child: const Text('Open Schedule'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Icon(CupertinoIcons.calendar_badge_plus, color: Colors.white, size: 40),
+              ],
+            )
+          : InkWell(
+              onTap: () => widget.onOpenNotifications(initialFilter: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('NEXT PATIENT VISIT',
+                          style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.68),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0)),
+                      const Spacer(),
+                      if (next.isPaid)
+                        const StatusPill(label: 'Paid', bg: kIndigoAccent, fg: Colors.white),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      ProfileAvatar(name: next.patientName.isEmpty ? 'Patient' : next.patientName, radius: 23),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(next.patientName.isEmpty ? 'Patient' : next.patientName,
+                                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                            Text(next.visitType.isNotEmpty ? next.visitType : 'Consultation',
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 13)),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(CupertinoIcons.arrow_up_right, color: Colors.white, size: 18),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(CupertinoIcons.calendar, size: 15, color: Colors.white),
+                        const SizedBox(width: 7),
+                        Text(formatDay(next.start),
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                        const Spacer(),
+                        const Icon(CupertinoIcons.clock, size: 15, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(formatDoctorAmPm(next.start),
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _bentoTile({
+    required String label,
+    required String value,
+    required String sub,
+    required IconData icon,
+    required bool highlighted,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: highlighted ? kIndigoAccent : kCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: highlighted ? BorderSide.none : const BorderSide(color: kBorder),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  ProfileAvatar(
-                    name: user?.name ?? 'Dr',
-                    photoPath: doc?.profilePhotoPath ?? user?.profilePhotoPath,
-                    radius: 23,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('DOCTOR PORTAL',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.6),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.0,
-                            )),
-                        Text(
-                          user?.name ?? 'Doctor',
-                          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
-                        ),
-                      ],
+                  Icon(icon, size: 19, color: highlighted ? Colors.white : kIndigoDark),
+                  const Spacer(),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: highlighted ? Colors.white.withValues(alpha: 0.2) : kCanvas,
+                      shape: BoxShape.circle,
                     ),
+                    child: Icon(CupertinoIcons.arrow_up_right,
+                        size: 14, color: highlighted ? Colors.white : kInkBlack),
                   ),
-                  IosCircleButton(
-                    icon: CupertinoIcons.creditcard,
-                    bgColor: Colors.white.withValues(alpha: 0.12),
-                    borderColor: Colors.white.withValues(alpha: 0.2),
-                    iconColor: Colors.white,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PaymentHistoryScreen(userId: widget.doctorId, isDoctor: true),
-                      ),
-                    ).then((_) {
-                      if (mounted) setState(() {});
-                    }),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  _kpi('${summary.visitsToday}', 'Visits Today'),
-                  _kpi('${summary.pendingRequests}', 'Pending'),
-                  _kpi(formatBdt(earnings), 'Earnings'),
                 ],
               ),
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(CupertinoIcons.clock_fill, size: 16, color: Colors.white),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        summary.nextVisit == null
-                            ? 'No more scheduled visits today.'
-                            : 'Next: ${formatSlot(summary.nextVisit!.start)} • ${summary.nextVisit!.patientName}',
-                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: highlighted ? Colors.white : kTextDark,
+                      letterSpacing: -0.6)),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: highlighted ? Colors.white : kTextDark)),
+              Text(sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      color: highlighted ? Colors.white.withValues(alpha: 0.8) : kTextMuted)),
             ],
           ),
         ),
-
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
-            children: [
-              if (pending.isEmpty && approved.isEmpty && cancelled.isEmpty)
-                const EmptyStateBox(
-                  icon: CupertinoIcons.tray,
-                  title: 'No requests yet',
-                  subtitle: 'Open slots in the Schedule tab so patients can book and pay.',
-                  accentColor: kIndigoDark,
-                )
-              else ...[
-                if (pending.isNotEmpty) ...[
-                  const Text('Pending Approval', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5)),
-                  const SizedBox(height: 10),
-                  for (final a in pending) _card(a),
-                ],
-                if (approved.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  const Text('Approved Visits', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5)),
-                  const SizedBox(height: 10),
-                  for (final a in approved) _card(a),
-                ],
-                if (cancelled.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  const Text('Cancelled by Patients', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5)),
-                  const SizedBox(height: 10),
-                  for (final a in cancelled) _card(a),
-                ],
-              ],
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _kpi(String v, String label) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(v, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
-            Text(label, style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.7))),
-          ],
+  Widget _queuePill(int idx, String label) {
+    final active = _queueTab == idx;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _queueTab = idx),
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? kIndigoDark : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Text(label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: active ? Colors.white : kTextSub)),
         ),
-      );
+      ),
+    );
+  }
 
-  Widget _card(Appointment a) {
+  Widget _appointmentCard(Appointment a) {
+    final name = a.patientName.isEmpty ? 'Patient' : a.patientName;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
@@ -304,10 +621,19 @@ class _RequestsTabState extends State<_RequestsTab> {
             children: [
               Row(
                 children: [
+                  ProfileAvatar(name: name, radius: 21),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      a.patientName.isEmpty ? 'Patient' : a.patientName,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 15.5, color: kTextDark)),
+                        Text('${formatDay(a.start)} • ${formatDoctorAmPm(a.start)}',
+                            style: const TextStyle(
+                                fontSize: 12.5, color: kTextSub, fontWeight: FontWeight.w600)),
+                      ],
                     ),
                   ),
                   if (a.consultationFee > 0)
@@ -320,13 +646,14 @@ class _RequestsTabState extends State<_RequestsTab> {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text('${formatDay(a.start)} • ${formatSlot(a.start)}',
-                  style: const TextStyle(color: kTextSub, fontWeight: FontWeight.w600)),
-              if (a.visitType.isNotEmpty)
-                Text('Visit: ${a.visitType}', style: const TextStyle(color: kTextMuted, fontSize: 13)),
-              if (a.note.isNotEmpty)
-                Text('Note: ${a.note}', style: const TextStyle(color: kTextSub, fontSize: 13)),
+              if (a.visitType.isNotEmpty || a.note.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                if (a.visitType.isNotEmpty)
+                  Text('Visit: ${a.visitType}',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextDark)),
+                if (a.note.isNotEmpty)
+                  Text('Note: ${a.note}', style: const TextStyle(fontSize: 12.5, color: kTextSub)),
+              ],
               if (a.status == AppointmentStatus.pending) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -334,8 +661,9 @@ class _RequestsTabState extends State<_RequestsTab> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => _reject(a),
-                        style: OutlinedButton.styleFrom(foregroundColor: kTextDanger, minimumSize: const Size(0, 42)),
-                        child: const Text('Reject'),
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: kTextDanger, minimumSize: const Size(0, 42)),
+                        child: const Text('Decline'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -343,9 +671,7 @@ class _RequestsTabState extends State<_RequestsTab> {
                       child: ElevatedButton(
                         onPressed: () => _approve(a),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: kIndigoDark,
-                          minimumSize: const Size(0, 42),
-                        ),
+                            backgroundColor: kIndigoDark, minimumSize: const Size(0, 42)),
                         child: const Text('Approve'),
                       ),
                     ),
@@ -353,12 +679,30 @@ class _RequestsTabState extends State<_RequestsTab> {
                 ),
               ],
               if (a.status == AppointmentStatus.approved) ...[
-                const SizedBox(height: 8),
-                const StatusPill(label: 'Approved', bg: kBgSuccess, fg: kTextSuccess),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const StatusPill(label: 'Approved', bg: kBgSuccess, fg: kTextSuccess),
+                    const Spacer(),
+                    if (prescriptionStore.hasAccess(a.patientId, widget.doctorId))
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PrescriptionsScreen(patientId: a.patientId, isDoctor: true),
+                          ),
+                        ).then((_) {
+                          if (mounted) setState(() {});
+                        }),
+                        style: TextButton.styleFrom(foregroundColor: kIndigoAccent),
+                        child: const Text('Open Records'),
+                      ),
+                  ],
+                ),
               ],
               if (a.status == AppointmentStatus.cancelled && a.reason.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text('Reason: ${a.reason}', style: const TextStyle(fontSize: 13, color: kTextSub)),
+                Text('Reason: ${a.reason}', style: const TextStyle(fontSize: 12.5, color: kTextSub)),
               ],
             ],
           ),
@@ -368,225 +712,7 @@ class _RequestsTabState extends State<_RequestsTab> {
   }
 }
 
-// ---------------- SCHEDULE TAB ----------------
-
-class _ScheduleTab extends StatefulWidget {
-  final String doctorId;
-  const _ScheduleTab({required this.doctorId});
-
-  @override
-  State<_ScheduleTab> createState() => _ScheduleTabState();
-}
-
-class _ScheduleTabState extends State<_ScheduleTab> {
-  late final List<DateTime> _days;
-  late DateTime _day;
-
-  @override
-  void initState() {
-    super.initState();
-    final t = DateTime.now();
-    final start = DateTime(t.year, t.month, t.day);
-    _days = List.generate(kBookingWindowDays, (i) => start.add(Duration(days: i)));
-    _day = _days.first;
-  }
-
-  Future<double?> _askFee(double current, String title) {
-    final ctrl = TextEditingController(text: current.toStringAsFixed(0));
-    return showDialog<double>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Consultation Fee (BDT ৳)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: kIndigoDark),
-            onPressed: () {
-              final v = double.tryParse(ctrl.text.trim());
-              if (v != null && v >= 0) Navigator.pop(ctx, v);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _toggle(DateTime hour, bool open) async {
-    double? fee = clinicStore.feeForSlot(widget.doctorId, hour);
-    if (open) {
-      fee = await _askFee(fee ?? 800, 'Set Consultation Fee');
-      if (!mounted || fee == null) return;
-    }
-    try {
-      clinicStore.setHourOpen(widget.doctorId, hour, open, fee: fee);
-      setState(() {});
-    } on BookingException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
-        children: [
-          SizedBox(
-            height: 42,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _days.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) {
-                final d = _days[i];
-                final sel = _day == d;
-                return GestureDetector(
-                  onTap: () => setState(() => _day = d),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: sel ? kIndigoDark : kCard,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: sel ? kIndigoDark : kBorder),
-                    ),
-                    child: Text(
-                      formatDay(d),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: sel ? Colors.white : kTextDark,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-          for (var h = _firstHour; h <= _lastHour; h++)
-            Builder(builder: (_) {
-              final hour = DateTime(_day.year, _day.month, _day.day, h);
-              final booked = clinicStore.isHourBooked(widget.doctorId, hour);
-              final open = clinicStore.isHourOpen(widget.doctorId, hour);
-              final passed = !hour.isAfter(now);
-              final fee = clinicStore.feeForSlot(widget.doctorId, hour);
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Card(
-                  child: ListTile(
-                    leading: Icon(
-                      CupertinoIcons.clock,
-                      color: open ? kIndigoDark : kTextMuted,
-                      size: 20,
-                    ),
-                    title: Text(formatSlot(hour), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(
-                      passed
-                          ? 'Passed'
-                          : booked
-                              ? 'Booked • ${fee != null ? formatBdt(fee) : ''}'
-                              : open
-                                  ? 'Open • ${fee != null ? formatBdt(fee) : 'Not set'}'
-                                  : 'Closed',
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (open && !passed)
-                          TextButton(
-                            onPressed: () async {
-                              final f = await _askFee(fee ?? 800, 'Edit Fee');
-                              if (f != null && mounted) {
-                                clinicStore.setSlotFee(widget.doctorId, hour, f);
-                                setState(() {});
-                              }
-                            },
-                            child: const Text('Fee'),
-                          ),
-                        Switch.adaptive(
-                          value: open,
-                          activeTrackColor: kIndigoDark,
-                          onChanged: (passed || booked) ? null : (v) => _toggle(hour, v),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------- PATIENTS TAB ----------------
-
-class _PatientsTab extends StatefulWidget {
-  final String doctorId;
-  const _PatientsTab({required this.doctorId});
-
-  @override
-  State<_PatientsTab> createState() => _PatientsTabState();
-}
-
-class _PatientsTabState extends State<_PatientsTab> {
-  String _nameFor(String pid) {
-    for (final a in clinicStore.appointmentsForDoctor(widget.doctorId)) {
-      if (a.patientId == pid && a.patientName.isNotEmpty) return a.patientName;
-    }
-    return pid;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ids = prescriptionStore.patientsGrantingAccess(widget.doctorId);
-    if (ids.isEmpty) {
-      return const EmptyStateBox(
-        icon: CupertinoIcons.person_2,
-        title: 'No shared patients yet',
-        subtitle: 'Patients appear here after an appointment is approved and they grant you access.',
-        accentColor: kIndigoDark,
-      );
-    }
-
-    return SafeArea(
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 100),
-        itemCount: ids.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (_, i) {
-          final name = _nameFor(ids[i]);
-          return Card(
-            child: ListTile(
-              leading: ProfileAvatar(name: name, radius: 22),
-              title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Records & prescriptions shared'),
-              trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => PrescriptionsScreen(patientId: ids[i], isDoctor: true)),
-              ).then((_) {
-                if (mounted) setState(() {});
-              }),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ---------------- DOCTOR PROFILE TAB (MODERN iOS DARK INDIGO LAYOUT) ----------------
+// ---------------- DOCTOR PROFILE TAB ----------------
 
 class _ProfileTab extends StatefulWidget {
   final String doctorId;
@@ -721,20 +847,12 @@ class _ProfileTabState extends State<_ProfileTab> {
             Icon(icon, size: 21, color: kIndigoDark),
             const SizedBox(width: 14),
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  color: kTextDark,
-                ),
-              ),
+              child: Text(title,
+                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kTextDark)),
             ),
             if (trailingText != null && trailingText.isNotEmpty) ...[
-              Text(
-                trailingText,
-                style: const TextStyle(fontSize: 13, color: kTextMuted, fontWeight: FontWeight.w600),
-              ),
+              Text(trailingText,
+                  style: const TextStyle(fontSize: 13, color: kTextMuted, fontWeight: FontWeight.w600)),
               const SizedBox(width: 6),
             ],
             const Icon(CupertinoIcons.chevron_right, size: 16, color: kTextMuted),
@@ -751,6 +869,7 @@ class _ProfileTabState extends State<_ProfileTab> {
     final doc = clinicStore.doctorById(widget.doctorId);
     final verified = clinicStore.isVerified(widget.doctorId);
     final email = _emailOf(user);
+    final earnings = paymentService.totalEarningsForDoctor(widget.doctorId);
     final photo = (doc?.profilePhotoPath.isNotEmpty == true)
         ? doc!.profilePhotoPath
         : user.profilePhotoPath;
@@ -759,38 +878,24 @@ class _ProfileTabState extends State<_ProfileTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
         children: [
-          // Top Header: Left "Profile" + Right red "Logout"
           Row(
             children: [
-              const Text(
-                'Profile',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: kTextDark,
-                  letterSpacing: -0.4,
-                ),
-              ),
+              const Text('Profile',
+                  style: TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w800, color: kTextDark, letterSpacing: -0.4)),
               const Spacer(),
               GestureDetector(
                 onTap: _logout,
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  child: Text(
-                    'Logout',
-                    style: TextStyle(
-                      color: kTextDanger,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: Text('Logout',
+                      style: TextStyle(color: kTextDanger, fontSize: 14.5, fontWeight: FontWeight.w700)),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 18),
 
-          // Centered Doctor Avatar + Floating "[square_pencil] Edit" Pill
           Center(
             child: Column(
               children: [
@@ -813,11 +918,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                             ),
                           ],
                         ),
-                        child: ProfileAvatar(
-                          name: user.name,
-                          photoPath: photo,
-                          radius: 48,
-                        ),
+                        child: ProfileAvatar(name: user.name, photoPath: photo, radius: 48),
                       ),
                       Positioned(
                         bottom: -10,
@@ -840,14 +941,9 @@ class _ProfileTabState extends State<_ProfileTab> {
                             children: [
                               Icon(CupertinoIcons.square_pencil, size: 13, color: kIndigoAccent),
                               SizedBox(width: 4),
-                              Text(
-                                'Edit',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: kIndigoAccent,
-                                ),
-                              ),
+                              Text('Edit',
+                                  style: TextStyle(
+                                      fontSize: 12, fontWeight: FontWeight.w700, color: kIndigoAccent)),
                             ],
                           ),
                         ),
@@ -856,20 +952,11 @@ class _ProfileTabState extends State<_ProfileTab> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text(
-                  doc?.name ?? user.name,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: kTextDark,
-                    letterSpacing: -0.4,
-                  ),
-                ),
+                Text(doc?.name ?? user.name,
+                    style: const TextStyle(
+                        fontSize: 21, fontWeight: FontWeight.w800, color: kTextDark, letterSpacing: -0.4)),
                 const SizedBox(height: 3),
-                Text(
-                  email,
-                  style: const TextStyle(fontSize: 13, color: kTextSub),
-                ),
+                Text(email, style: const TextStyle(fontSize: 13, color: kTextSub)),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -912,15 +999,9 @@ class _ProfileTabState extends State<_ProfileTab> {
           ),
           const SizedBox(height: 26),
 
-          const Text(
-            'Settings',
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w800,
-              color: kTextDark,
-              letterSpacing: -0.2,
-            ),
-          ),
+          const Text('Settings',
+              style: TextStyle(
+                  fontSize: 16.5, fontWeight: FontWeight.w800, color: kTextDark, letterSpacing: -0.2)),
           const SizedBox(height: 10),
 
           Container(
@@ -942,12 +1023,15 @@ class _ProfileTabState extends State<_ProfileTab> {
                 _settingsRow(
                   icon: CupertinoIcons.creditcard,
                   title: 'Earnings & Payouts',
+                  trailingText: formatBdt(earnings),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => PaymentHistoryScreen(userId: widget.doctorId, isDoctor: true),
                     ),
-                  ),
+                  ).then((_) {
+                    if (mounted) setState(() {});
+                  }),
                 ),
                 const Divider(height: 1, indent: 52, color: kBorder),
                 _settingsRow(
