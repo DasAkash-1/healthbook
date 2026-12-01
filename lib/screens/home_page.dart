@@ -255,48 +255,53 @@ class _HomePageState extends State<HomePage> {
 
   // Upcoming Visit hero card: Electric Blue gradient, Date & Time with icons, Solid White + Frosted Blur buttons
   Widget _upcomingStadiumCard(Appointment? next, Doctor? doc) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: AppTheme.electricBlueGradient,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: kPrimaryBlue.withValues(alpha: 0.14),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -24,
-              top: -34,
-              child: Container(
-                width: 130,
-                height: 130,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.13),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: kPrimaryBlue.withValues(alpha: 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: AppTheme.electricBlueGradient,
+          ),
+          child: Stack(
+            children: [
+              // Decorative ambient circles sit directly inside the unpadded Stack so they clip smoothly to the card's 28px rounded edge!
+              Positioned(
+                right: -34,
+                top: -40,
+                child: Container(
+                  width: 150,
+                  height: 150,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.13),
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              left: -20,
-              bottom: -36,
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.08),
+              Positioned(
+                left: -34,
+                bottom: -44,
+                child: Container(
+                  width: 130,
+                  height: 130,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
+                  ),
                 ),
               ),
-            ),
-            if (next != null)
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: next != null ?
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -434,14 +439,13 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               )
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const GlassSurface.dark(
-                        borderRadius: 18,
+                      Row(
+                        children: [
+                          const GlassSurface.dark(
+                            borderRadius: 18,
                         blur: 16,
                         padding: EdgeInsets.all(12),
                         child: Icon(CupertinoIcons.calendar_badge_plus,
@@ -538,7 +542,9 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ],
               ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -759,12 +765,16 @@ class _HomePageState extends State<HomePage> {
       child: Container(
         width: 176,
         decoration: BoxDecoration(
-          color: const Color(0xFFEAF0FC),
+          color: kPrimaryBlueSoft,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: kBorder),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: kBorder, width: 1),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
           fit: StackFit.expand,
           children: [
             if (img != null)
@@ -862,6 +872,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

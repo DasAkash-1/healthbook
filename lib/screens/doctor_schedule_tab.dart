@@ -424,20 +424,23 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
             const SizedBox(height: 18),
 
             // Clean Compact Electric Blue Summary Card (Fee + Ring + Batch Controls)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: AppTheme.electricBlueGradient,
-                  borderRadius: BorderRadius.circular(26),
-                  boxShadow: [
-                    BoxShadow(
-                      color: kPrimaryBlue.withValues(alpha: 0.14),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: kPrimaryBlue.withValues(alpha: 0.14),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: AppTheme.electricBlueGradient,
+                  ),
                 child: Stack(
                   children: [
                     Positioned(
@@ -552,6 +555,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
             ),

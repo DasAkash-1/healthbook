@@ -1,27 +1,27 @@
 import 'package:flutter/material.dart';
 
-// Unified Calm Azure Blue · Jet Black · Crisp White · Clinical Orange Palette
+// Unified Healthbook Palette — Modern Cornflower-Royal Blue · Jet Black · Crisp White · Clinical Orange
 
-// Primary Calm Azure Blue (easy on the eyes, matches whole app consistently)
-const Color kPrimaryBlue = Color(0xFF4C7EE6);
-const Color kPrimaryBlueSoft = Color(0xFFEDF3FD);
+// Primary Modern Medical Blue (inspired by color.jpeg & color2.jpeg — vivid yet easy on the eyes)
+const Color kPrimaryBlue = Color(0xFF4B7DFB);
+const Color kPrimaryBlueSoft = Color(0xFFEEF3FF);
 const Color kInkBlack = Color(0xFF0D1117);
 
-// Auth & Secondary Accent (harmonized with Calm Azure Blue)
-const Color kIndigoDark = Color(0xFF182235);
-const Color kIndigoMid = Color(0xFF2B3B59);
-const Color kIndigoAccent = Color(0xFF4C7EE6);
-const Color kIndigoSoft = Color(0xFFEDF3FD);
+// Auth & Secondary Accent (harmonized with Primary Blue)
+const Color kIndigoDark = Color(0xFF162033);
+const Color kIndigoMid = Color(0xFF283A5E);
+const Color kIndigoAccent = Color(0xFF4B7DFB);
+const Color kIndigoSoft = Color(0xFFEEF3FF);
 
 // Clinical Orange (Health Records, BMI & Payment Checkout)
 const Color kOrange = Color(0xFFF26522);
 const Color kOrangeSoft = Color(0xFFFFF1E9);
 
 // Surfaces & Neutrals
-const Color kCanvas = Color(0xFFF4F7FC);
+const Color kCanvas = Color(0xFFF4F6FC);
 const Color kWarmCanvas = Color(0xFFFAF8F6);
 const Color kCard = Color(0xFFFFFFFF);
-const Color kBorder = Color(0xFFE4E9F2);
+const Color kBorder = Color(0xFFE4E9F4);
 
 // Typography
 const Color kTextDark = Color(0xFF111827);

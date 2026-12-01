@@ -251,7 +251,7 @@ class _DashboardTabState extends State<_DashboardTab> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           stops: [0.0, 0.28, 1.0],
-          colors: [Color(0xFFF0F4FD), kCard, kCard],
+          colors: [Color(0xFFEEF3FF), kCard, kCard],
         ),
       ),
       child: SafeArea(
@@ -448,42 +448,46 @@ class _DashboardTabState extends State<_DashboardTab> {
   }
 
   Widget _nextVisitStadiumPill(Appointment? next) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => next == null
-              ? widget.onSwitchTab(1)
-              : widget.onOpenNotifications(initialFilter: 2),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-            decoration: BoxDecoration(
-              gradient: AppTheme.electricBlueGradient,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.14),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: 28,
-                  top: -28,
-                  child: Container(
-                    width: 90,
-                    height: 90,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.14),
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: [
+          BoxShadow(
+            color: kPrimaryBlue.withValues(alpha: 0.14),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => next == null
+                ? widget.onSwitchTab(1)
+                : widget.onOpenNotifications(initialFilter: 2),
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: AppTheme.electricBlueGradient,
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: 14,
+                    top: -36,
+                    child: Container(
+                      width: 112,
+                      height: 112,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
                     ),
                   ),
-                ),
-                Row(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                    child: Row(
                   children: [
                     if (next != null)
                       Container(
@@ -555,7 +559,9 @@ class _DashboardTabState extends State<_DashboardTab> {
                     ),
                   ],
                 ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

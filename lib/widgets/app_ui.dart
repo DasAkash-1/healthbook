@@ -553,24 +553,34 @@ class ProfileAvatar extends StatelessWidget {
     final circle = Container(
       width: radius * 2,
       height: radius * 2,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        color: const Color(0xFFEDF1F7),
+        color: Color(0xFFEDF1F7),
+      ),
+      foregroundDecoration: BoxDecoration(
+        shape: BoxShape.circle,
         border: Border.all(color: kBorder, width: 1),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: img != null
-          ? Image(image: img, fit: BoxFit.cover, alignment: Alignment.topCenter)
-          : Center(
-              child: Text(
-                _initialsOf(name),
-                style: TextStyle(
-                  color: kInkBlack,
-                  fontWeight: FontWeight.w800,
-                  fontSize: radius * 0.68,
+      child: ClipOval(
+        child: img != null
+            ? Image(
+                image: img,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                width: radius * 2,
+                height: radius * 2,
+              )
+            : Center(
+                child: Text(
+                  _initialsOf(name),
+                  style: TextStyle(
+                    color: kInkBlack,
+                    fontWeight: FontWeight.w800,
+                    fontSize: radius * 0.68,
+                  ),
                 ),
               ),
-            ),
+      ),
     );
 
     if (onEditTap == null) return circle;
@@ -600,12 +610,17 @@ class ProfileAvatar extends StatelessWidget {
   }
 }
 
+// Rounded-square doctor portrait with mathematically concentric ClipRRect & crisp border (zero corner bleed!)
 class DoctorPortrait extends StatelessWidget {
   final String name;
   final String? photoPath;
   final double width;
   final double height;
   final double radius;
+  final Color borderColor;
+  final double borderWidth;
+  final Color frameColor;
+  final double framePadding;
 
   const DoctorPortrait({
     super.key,
@@ -614,32 +629,56 @@ class DoctorPortrait extends StatelessWidget {
     this.width = 112,
     this.height = 124,
     this.radius = 20,
+    this.borderColor = kBorder,
+    this.borderWidth = 1.0,
+    this.frameColor = const Color(0xFFEEF2F8),
+    this.framePadding = 0.0,
   });
 
   @override
   Widget build(BuildContext context) {
     final img = resolvePhotoProvider(photoPath);
+    final innerRadius = (radius - framePadding - borderWidth).clamp(0.0, radius);
+
+    final Widget media = img != null
+        ? Image(
+            image: img,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            width: double.infinity,
+            height: double.infinity,
+          )
+        : Container(
+            color: const Color(0xFFEEF3FF),
+            alignment: Alignment.center,
+            child: Text(
+              _initialsOf(name),
+              style: TextStyle(
+                color: kPrimaryBlue,
+                fontWeight: FontWeight.w800,
+                fontSize: width * 0.28,
+              ),
+            ),
+          );
+
     return Container(
       width: width,
       height: height,
+      padding: framePadding > 0 ? EdgeInsets.all(framePadding) : null,
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF2F8),
+        color: frameColor,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: kBorder),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: img != null
-          ? Image(image: img, fit: BoxFit.cover, alignment: Alignment.topCenter)
-          : Center(
-              child: Text(
-                _initialsOf(name),
-                style: TextStyle(
-                  color: kInkBlack,
-                  fontWeight: FontWeight.w900,
-                  fontSize: width * 0.3,
-                ),
-              ),
-            ),
+      foregroundDecoration: borderWidth > 0
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: borderColor, width: borderWidth),
+            )
+          : null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(framePadding > 0 ? innerRadius : radius),
+        child: media,
+      ),
     );
   }
 }

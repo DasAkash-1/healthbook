@@ -17,14 +17,14 @@ class AppTheme {
   static const LinearGradient electricBlueGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF6F9CF2), kPrimaryBlue],
+    colors: [Color(0xFF6B96FF), Color(0xFF4275F9)],
   );
 
   static const LinearGradient softBlueBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     stops: [0.0, 0.30, 1.0],
-    colors: [Color(0xFFF0F4FD), kCard, kCard],
+    colors: [Color(0xFFEEF3FF), kCard, kCard],
   );
 
   static bool get _isFlutterTest =>
