@@ -144,7 +144,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
     if (fee == null) return;
 
     final tempRef = 'tmp_${user.id}_${slot.millisecondsSinceEpoch}';
-    final receipt = await Navigator.push<PaymentRecord>(
+    final result = await Navigator.push<PaymentCheckoutResult>(
       context,
       MaterialPageRoute(
         builder: (_) => PaymentCheckoutScreen(
@@ -158,7 +158,8 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
         ),
       ),
     );
-    if (receipt == null || !mounted) return;
+    if (result == null || !mounted) return;
+    final receipt = result.receipt;
 
     try {
       final appt = clinicStore.requestAppointment(
@@ -177,7 +178,11 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
       if (!mounted) return;
       _syncSlot();
       setState(() {});
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAppointmentsScreen()));
+      if (result.goHome) {
+        Navigator.popUntil(context, (route) => route.isFirst);
+      } else {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAppointmentsScreen()));
+      }
     } on BookingException catch (e) {
       await paymentService.refundForAppointment(tempRef, reason: e.message);
       if (!mounted) return;

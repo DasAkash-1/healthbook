@@ -65,6 +65,8 @@ class PaymentService {
       PaymentMethod.bkash => 'BKS',
       PaymentMethod.nagad => 'NGD',
       PaymentMethod.rocket => 'RKT',
+      PaymentMethod.visa => 'VSA',
+      PaymentMethod.mastercard => 'MTC',
       PaymentMethod.card => 'CRD',
     };
     return 'HBK-$p-$code';

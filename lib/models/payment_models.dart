@@ -1,7 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-// supported payment methods (BD mobile wallets + card)
-enum PaymentMethod { bkash, nagad, rocket, card }
+// supported payment methods (BD mobile wallets + Visa / Mastercard)
+// `card` rakhlam ager test er compatibility er jonno
+enum PaymentMethod { bkash, nagad, rocket, visa, mastercard, card }
+
+// checkout screen er logo grid e je 5 ta method dekhabe
+const List<PaymentMethod> kCheckoutPaymentMethods = [
+  PaymentMethod.bkash,
+  PaymentMethod.nagad,
+  PaymentMethod.rocket,
+  PaymentMethod.visa,
+  PaymentMethod.mastercard,
+];
 
 enum PaymentStatus { pending, paid, failed, refunded }
 
@@ -10,10 +20,36 @@ extension PaymentMethodX on PaymentMethod {
         PaymentMethod.bkash => 'bKash',
         PaymentMethod.nagad => 'Nagad',
         PaymentMethod.rocket => 'Rocket',
+        PaymentMethod.visa => 'Visa',
+        PaymentMethod.mastercard => 'Mastercard',
         PaymentMethod.card => 'Debit / Credit Card',
       };
 
-  bool get isMobileWallet => this != PaymentMethod.card;
+  // assets/payments/ folder er real brand logo path
+  String? get logoAsset => switch (this) {
+        PaymentMethod.bkash => 'assets/payments/bkash.png',
+        PaymentMethod.nagad => 'assets/payments/nagad.png',
+        PaymentMethod.rocket => 'assets/payments/rocket.png',
+        PaymentMethod.visa => 'assets/payments/visa.png',
+        PaymentMethod.mastercard => 'assets/payments/mastercard.png',
+        PaymentMethod.card => null,
+      };
+
+  bool get isMobileWallet =>
+      this == PaymentMethod.bkash ||
+      this == PaymentMethod.nagad ||
+      this == PaymentMethod.rocket;
+}
+
+// checkout shesh hole receipt ar user home e jabe naki appointment dekhbe seta pathay
+class PaymentCheckoutResult {
+  final PaymentRecord receipt;
+  final bool goHome;
+
+  const PaymentCheckoutResult({
+    required this.receipt,
+    this.goHome = false,
+  });
 }
 
 // ekta appointment payment receipt (Firestore `payments/{id}` te save hoy)
