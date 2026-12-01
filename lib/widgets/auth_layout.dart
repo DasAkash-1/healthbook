@@ -1,51 +1,48 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../models/app_models.dart';
 import '../utils/app_colors.dart';
 import 'app_ui.dart';
 
-// Shared look for the Login and Register screens: soft indigo page, brand name on
-// top, one white rounded card, pill-shaped inputs with labels above them.
-// Everything here is local to those two screens, the app-wide theme is untouched.
-
+// Login, Register ar Email OTP er shared layout — consistent logo, greetings, inputs, role tabs & social icons
 const Color kAuthBackground = kIndigoSoft;
 const Color kAuthFieldFill = kCanvas;
 const Color kAuthBrand = kIndigoAccent;
 
 class AuthShell extends StatelessWidget {
-  final Widget child; // goes inside the white card
-  final VoidCallback? onBack; // shows a round back button when set
-  final Widget? headerExtra; // small widget under the brand name
-  final Widget? footer; // goes under the card
+  final Widget child; // white rounded card er bhitore jabe
+  final VoidCallback? onBack; // set korle top-left circular back button dekhabe
+  final Widget? trailing; // optional top-right badge (e.g. Demo Mode pill)
+  final Widget? footer; // card er niche jabe
 
   const AuthShell({
     super.key,
     required this.child,
     this.onBack,
-    this.headerExtra,
+    this.trailing,
     this.footer,
   });
 
-  // Same app theme, only the input fields become light filled pills inside the card.
   ThemeData _cardTheme(BuildContext context) {
     final base = Theme.of(context);
-    OutlineInputBorder pill([Color color = Colors.transparent, double width = 1]) =>
+    OutlineInputBorder pill([Color color = kBorder, double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide(color: color, width: width),
         );
     return base.copyWith(
       inputDecorationTheme: base.inputDecorationTheme.copyWith(
         filled: true,
         fillColor: kAuthFieldFill,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
         hintStyle: const TextStyle(color: kTextMuted, fontSize: 14),
         labelStyle: const TextStyle(color: kTextSub, fontSize: 14),
-        border: pill(),
-        enabledBorder: pill(),
-        focusedBorder: pill(kAuthBrand, 1.5),
+        border: pill(Colors.transparent),
+        enabledBorder: pill(kBorder.withValues(alpha: 0.7)),
+        focusedBorder: pill(kAuthBrand, 1.6),
         errorBorder: pill(kTextDanger),
-        focusedErrorBorder: pill(kTextDanger, 1.5),
+        focusedErrorBorder: pill(kTextDanger, 1.6),
       ),
     );
   }
@@ -58,6 +55,7 @@ class AuthShell extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
+            // Consistent Healthbook text logo header across Login, Register & OTP
             SizedBox(
               height: 44,
               child: Stack(
@@ -72,31 +70,48 @@ class AuthShell extends StatelessWidget {
                         onTap: onBack,
                       ),
                     ),
-                  const Text(
-                    'Healthbook',
-                    style: TextStyle(
-                      color: kAuthBrand,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
+                  Image.asset(
+                    'assets/logo.png',
+                    height: 28,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Text(
+                      'Healthbook',
+                      style: TextStyle(
+                        color: kIndigoDark,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
                     ),
                   ),
+                  if (trailing != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: trailing!,
+                    ),
                 ],
               ),
             ),
-            if (headerExtra != null) ...[
-              const SizedBox(height: 8),
-              Center(child: headerExtra),
-            ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+
+            // Main crisp white card
             Container(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
               decoration: BoxDecoration(
                 color: kCard,
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: kBorder.withValues(alpha: 0.85)),
+                boxShadow: [
+                  BoxShadow(
+                    color: kIndigoDark.withValues(alpha: 0.05),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
               ),
               child: Theme(data: _cardTheme(context), child: child),
             ),
+
             if (footer != null) ...[
               const SizedBox(height: 14),
               footer!,
@@ -108,6 +123,54 @@ class AuthShell extends StatelessWidget {
   }
 }
 
+// Consistent left-aligned title + subtitle greeting block for Login, Register & OTP
+class AuthGreeting extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool centered;
+
+  const AuthGreeting({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.centered = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final align = centered ? TextAlign.center : TextAlign.left;
+    return Column(
+      crossAxisAlignment:
+          centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          textAlign: align,
+          style: const TextStyle(
+            color: kIndigoDark,
+            fontSize: 24,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          textAlign: align,
+          style: const TextStyle(
+            color: kTextSub,
+            fontSize: 13.5,
+            height: 1.45,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// Backwards-compatible heading alias (if referenced elsewhere)
 class AuthHeading extends StatelessWidget {
   final String text;
   const AuthHeading(this.text, {super.key});
@@ -128,7 +191,6 @@ class AuthHeading extends StatelessWidget {
   }
 }
 
-// Small label that sits above an input.
 class AuthLabel extends StatelessWidget {
   final String text;
   const AuthLabel(this.text, {super.key});
@@ -136,16 +198,20 @@ class AuthLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 6),
+      padding: const EdgeInsets.only(left: 4, bottom: 7),
       child: Text(
         text,
-        style: const TextStyle(color: kTextDark, fontSize: 13.5, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: kTextDark,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
 }
 
-// Label above + pill input. Works with or without a surrounding Form.
+// Label above + soft pill input
 class AuthField extends StatelessWidget {
   final String label;
   final TextEditingController controller;
@@ -188,6 +254,11 @@ class AuthField extends StatelessWidget {
             onTap: onTap,
             validator: validator,
             autovalidateMode: AutovalidateMode.onUserInteraction,
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w600,
+              color: kTextDark,
+            ),
             decoration: InputDecoration(hintText: hint, suffixIcon: suffix),
           ),
         ],
@@ -196,7 +267,119 @@ class AuthField extends StatelessWidget {
   }
 }
 
-// Main full-width button, shows a spinner while loading.
+// Sleek custom iOS rounded checkbox (no awkward Material tap-padding drift!)
+class AuthCheckBox extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const AuthCheckBox({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => onChanged(!value),
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          color: value ? kAuthBrand : kCard,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: value ? kAuthBrand : const Color(0xFFC5CDDC),
+            width: 1.5,
+          ),
+        ),
+        child: value
+            ? const Icon(CupertinoIcons.checkmark_alt, size: 14, color: Colors.white)
+            : null,
+      ),
+    );
+  }
+}
+
+// Sleek iOS pill segmented tabs for Patient / Doctor (replaces mismatched Material SegmentedButton)
+class AuthRoleTabs extends StatelessWidget {
+  final UserRole selected;
+  final ValueChanged<UserRole> onChanged;
+
+  const AuthRoleTabs({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: kAuthFieldFill,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: kBorder),
+      ),
+      child: Row(
+        children: [
+          _tab(UserRole.patient, 'Patient', CupertinoIcons.person_fill),
+          _tab(UserRole.doctor, 'Doctor', CupertinoIcons.heart_fill),
+        ],
+      ),
+    );
+  }
+
+  Widget _tab(UserRole role, String label, IconData icon) {
+    final active = selected == role;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => onChanged(role),
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            color: active ? kIndigoDark : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              if (active)
+                BoxShadow(
+                  color: kIndigoDark.withValues(alpha: 0.16),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: active ? Colors.white : kTextSub,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: active ? Colors.white : kTextSub,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Main full-width CTA button
 class AuthButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -225,12 +408,11 @@ class AuthButton extends StatelessWidget {
   }
 }
 
-// "Or sign in with" + Facebook / Google / Apple.
-// PLACEHOLDERS ONLY: the buttons are not connected to anything yet.
+// "Or continue with" + real Google / Apple / Facebook PNG icons
 class AuthSocialRow extends StatelessWidget {
-  const AuthSocialRow({super.key});
+  final String dividerLabel;
+  const AuthSocialRow({super.key, this.dividerLabel = 'Or continue with'});
 
-  // social OAuth connect na thaka porjonto user ke clear message dekhabe
   void _showSocialNotice(BuildContext context, String provider) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -243,39 +425,43 @@ class AuthSocialRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const Text('Or sign in with', style: TextStyle(color: kTextMuted, fontSize: 13)),
-        const SizedBox(height: 14),
+        Row(
+          children: [
+            const Expanded(child: Divider(color: kBorder, thickness: 1)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                dividerLabel,
+                style: const TextStyle(
+                  color: kTextMuted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Expanded(child: Divider(color: kBorder, thickness: 1)),
+          ],
+        ),
+        const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             _SocialButton(
-              label: 'Facebook',
-              icon: const Icon(Icons.facebook, size: 28, color: Color(0xFF1877F2)),
-              onTap: () {
-                // TODO(backend): Facebook sign-in (Firebase Auth) goes here.
-                _showSocialNotice(context, 'Facebook');
-              },
-            ),
-            const SizedBox(width: 14),
-            _SocialButton(
               label: 'Google',
-              icon: const Text(
-                'G',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Color(0xFF4285F4)),
-              ),
-              onTap: () {
-                // TODO(backend): Google sign-in (Firebase Auth) goes here.
-                _showSocialNotice(context, 'Google');
-              },
+              assetPath: 'assets/social/google.png',
+              onTap: () => _showSocialNotice(context, 'Google'),
             ),
             const SizedBox(width: 14),
             _SocialButton(
               label: 'Apple',
-              icon: const Icon(Icons.apple, size: 28, color: kInkBlack),
-              onTap: () {
-                // TODO(backend): Apple sign-in (Firebase Auth) goes here.
-                _showSocialNotice(context, 'Apple');
-              },
+              assetPath: 'assets/social/apple.png',
+              onTap: () => _showSocialNotice(context, 'Apple'),
+            ),
+            const SizedBox(width: 14),
+            _SocialButton(
+              label: 'Facebook',
+              assetPath: 'assets/social/facebook.png',
+              onTap: () => _showSocialNotice(context, 'Facebook'),
             ),
           ],
         ),
@@ -286,10 +472,14 @@ class AuthSocialRow extends StatelessWidget {
 
 class _SocialButton extends StatelessWidget {
   final String label;
-  final Widget icon;
+  final String assetPath;
   final VoidCallback onTap;
 
-  const _SocialButton({required this.label, required this.icon, required this.onTap});
+  const _SocialButton({
+    required this.label,
+    required this.assetPath,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -297,12 +487,26 @@ class _SocialButton extends StatelessWidget {
       button: true,
       label: 'Continue with $label',
       child: Material(
-        color: kAuthFieldFill,
-        borderRadius: BorderRadius.circular(18),
+        color: kCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: kBorder, width: 1.1),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
-          child: SizedBox(width: 58, height: 58, child: Center(child: icon)),
+          child: SizedBox(
+            width: 60,
+            height: 54,
+            child: Center(
+              child: Image.asset(
+                assetPath,
+                width: 26,
+                height: 26,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
         ),
       ),
     );

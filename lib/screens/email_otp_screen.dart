@@ -6,7 +6,7 @@ import '../utils/formatters.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/email_otp_widget.dart';
 
-// Signup, Login ar Forgot Password er jonno standalone Email OTP screen (uses shared EmailOtpWidget)
+// Signup, Login ar Forgot Password er jonno standalone Email OTP screen
 class EmailOtpScreen extends StatelessWidget {
   final String email;
   final String recipientName;
@@ -34,12 +34,10 @@ class EmailOtpScreen extends StatelessWidget {
             child: Icon(CupertinoIcons.mail_solid, color: kAuthBrand, size: 38),
           ),
           const SizedBox(height: 12),
-          const AuthHeading('Verify Your Email'),
-          const SizedBox(height: 6),
-          Text(
-            'Enter the 6-digit code sent to ${maskEmail(email)}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: kTextMuted, fontSize: 13.5, height: 1.4),
+          AuthGreeting(
+            title: 'Verify your email',
+            subtitle: 'Enter the 6-digit code sent to ${maskEmail(email)}',
+            centered: true,
           ),
           const SizedBox(height: 22),
           EmailOtpWidget(

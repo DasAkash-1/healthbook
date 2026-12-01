@@ -13,7 +13,7 @@ import '../widgets/password_strength_meter.dart';
 import 'email_otp_screen.dart';
 import 'login_screen.dart';
 
-// Multi-step registration (indigo + white) + profile photo + Email OTP
+// Multi-step registration — consistent Healthbook logo, AuthRoleTabs, greetings & Email OTP
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -190,9 +190,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget _progress() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Step ${_step + 1} of $_totalSteps',
-            style: const TextStyle(color: kTextMuted, fontSize: 12.5, fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Text(
+                'Step ${_step + 1} of $_totalSteps',
+                style: const TextStyle(
+                  color: kAuthBrand,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${(((_step + 1) / _totalSteps) * 100).round()}%',
+                style: const TextStyle(
+                  color: kTextMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           ClipRRect(
@@ -207,7 +224,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ],
       );
 
-  // Terms of Service modal sheet — tap korle clean summary dekhabe
   void _openTermsSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -237,8 +253,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 12),
             const Text(
               '1. Clinical Privacy: Your medical history, prescriptions, and lab reports are private. Doctors only view them after an approved appointment and your explicit access grant.\n\n'
-              '2. Appointments & Refunds: Payments made through bKash, Nagad, Rocket, or Card are automatically refunded if a doctor declines or you cancel before the visit starts.\n\n'
-              '3. Account Security: Email ownership is verified using a 6-digit OTP stored as a salted SHA-256 hash. Healthbook tools (like BMI and allergy text-matching) support care but do not replace a doctor\'s diagnosis.',
+              '2. Appointments & Refunds: Payments made through bKash, Nagad, Rocket, Visa, or Mastercard are automatically refunded if a doctor declines or you cancel before the visit starts.\n\n'
+              '3. Account Security: Email ownership is verified using a 6-digit OTP stored as a salted SHA-256 hash. Healthbook tools support care but do not replace a doctor\'s diagnosis.',
               style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
             ),
             const SizedBox(height: 18),
@@ -255,29 +271,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // "I agree to the Terms of Service" row — unchecked thakle step 1 e jete dibe na
   Widget _termsRow() => Padding(
-        padding: const EdgeInsets.only(bottom: 18),
+        padding: const EdgeInsets.fromLTRB(4, 2, 4, 20),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 28,
-              height: 28,
-              child: Checkbox(
-                value: _agreed,
-                activeColor: kAuthBrand,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                onChanged: (v) => setState(() => _agreed = v ?? false),
-              ),
+            AuthCheckBox(
+              value: _agreed,
+              onChanged: (v) => setState(() => _agreed = v),
             ),
-            const SizedBox(width: 6),
-            const Text('I agree to the ', style: TextStyle(color: kTextMuted, fontSize: 13.5)),
-            GestureDetector(
-              onTap: _openTermsSheet,
-              child: const Text(
-                'Terms of Service',
-                style: TextStyle(color: kAuthBrand, fontSize: 13.5, fontWeight: FontWeight.w600),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  GestureDetector(
+                    onTap: () => setState(() => _agreed = !_agreed),
+                    child: const Text(
+                      'I agree to the ',
+                      style: TextStyle(color: kTextSub, fontSize: 13.5, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: _openTermsSheet,
+                    child: const Text(
+                      'Terms of Service',
+                      style: TextStyle(
+                        color: kAuthBrand,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -286,11 +312,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = ['Create an Account', 'Your Profile', 'Medical History'][_step];
+    final title = [
+      'Create your account',
+      _isPatient ? 'Personal details' : 'Doctor profile',
+      'Medical history',
+    ][_step];
     final sub = [
-      'Choose your role and create secure credentials.',
-      'Upload a photo and fill in your personal details.',
-      'Helps doctors verify allergies safely before prescribing.',
+      'Choose your role and set up your Healthbook credentials.',
+      _isPatient
+          ? 'Upload a photo and enter your basic contact details.'
+          : 'Add your photo, specialty, and BMDC license information.',
+      'Shared privately with authorized doctors for safer prescriptions.',
     ][_step];
 
     return AuthShell(
@@ -307,21 +339,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _progress(),
+          const SizedBox(height: 18),
+          AuthGreeting(title: title, subtitle: sub),
           const SizedBox(height: 20),
-          AuthHeading(title),
-          const SizedBox(height: 6),
-          Text(
-            sub,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: kTextMuted, fontSize: 13.5),
-          ),
-          const SizedBox(height: 24),
           if (_step == 0) _accountStep(),
           if (_step == 1) _profileStep(),
           if (_step == 2) _medicalStep(),
           if (_step == 0) ...[
-            const SizedBox(height: 26),
-            const AuthSocialRow(),
+            const SizedBox(height: 22),
+            const AuthSocialRow(dividerLabel: 'Or sign up with'),
           ],
         ],
       ),
@@ -333,15 +359,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SegmentedButton<UserRole>(
-              segments: const [
-                ButtonSegment(value: UserRole.patient, label: Text('Patient'), icon: Icon(CupertinoIcons.person_fill, size: 16)),
-                ButtonSegment(value: UserRole.doctor, label: Text('Doctor'), icon: Icon(CupertinoIcons.heart_fill, size: 16)),
-              ],
-              selected: {_role},
-              onSelectionChanged: (s) => setState(() => _role = s.first),
+            AuthRoleTabs(
+              selected: _role,
+              onChanged: (r) => setState(() => _role = r),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             _field(ctrl: _emailCtrl, label: 'Email', type: TextInputType.emailAddress, validator: Validators.email),
             _field(
               ctrl: _passCtrl,
@@ -363,6 +385,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               label: 'Confirm Password',
               hint: 'Re-enter your password',
               obscure: _obscure,
+              gap: 10,
               validator: (v) => Validators.confirmPassword(v, _passCtrl.text),
             ),
             _termsRow(),

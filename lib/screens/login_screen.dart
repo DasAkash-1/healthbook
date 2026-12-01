@@ -16,7 +16,7 @@ import 'register_screen.dart';
 // Remember me on thakle session er moddhe last email ta mone rakhbe
 String? _rememberedEmail;
 
-// Login screen (indigo + white) + forgot password + demo account shortcuts
+// Login screen — cohesive Healthbook logo, aligned Remember me, matching Patient/Doctor pill tabs
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -27,6 +27,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  UserRole _selectedRole = UserRole.patient;
   bool _obscure = true;
   bool _loading = false;
   bool _remember = false;
@@ -137,7 +138,6 @@ class _LoginScreenState extends State<LoginScreen> {
     resetEmailCtrl.dispose();
     if (pickedEmail == null || !mounted) return;
 
-    // Live Firebase mode: Firebase Auth sends password reset email directly
     if (!kUseDemoMode) {
       try {
         await authService.resetPassword(email: pickedEmail);
@@ -148,7 +148,6 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // Demo mode: Email OTP verify korar pore notun password set korar dialog dekhabe
     final verified = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -215,8 +214,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _demoLogin(String email) {
-    _emailCtrl.text = email;
+  void _demoLogin(UserRole role) {
+    setState(() => _selectedRole = role);
+    _emailCtrl.text = role == UserRole.doctor ? kDemoDoctorEmail : kDemoPatientEmail;
     _passCtrl.text = kDemoPassword;
     _login();
   }
@@ -224,8 +224,8 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthShell(
-      headerExtra: kUseDemoMode
-          ? const StatusPill(label: 'Demo Mode', bg: kIndigoDark, fg: Colors.white)
+      trailing: kUseDemoMode
+          ? const StatusPill(label: 'Demo', bg: kIndigoDark, fg: Colors.white)
           : null,
       footer: Center(
         child: TextButton(
@@ -239,12 +239,27 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AuthHeading('Welcome Back to Healthbook'),
-          const SizedBox(height: 26),
+          AuthGreeting(
+            title: 'Welcome back',
+            subtitle: _selectedRole == UserRole.doctor
+                ? 'Sign in to manage your schedule, patient queue, and clinical notes.'
+                : 'Sign in to book specialists, view prescriptions, and track your health.',
+          ),
+          const SizedBox(height: 20),
+
+          // Unified Patient / Doctor pill tab switcher (matches RegisterScreen 100%)
+          AuthRoleTabs(
+            selected: _selectedRole,
+            onChanged: (r) => setState(() => _selectedRole = r),
+          ),
+          const SizedBox(height: 20),
+
           AuthField(
             label: 'Email',
             controller: _emailCtrl,
-            hint: 'Enter your email',
+            hint: _selectedRole == UserRole.doctor
+                ? 'doctor@clinic.com'
+                : 'Enter your email',
             keyboardType: TextInputType.emailAddress,
           ),
           AuthField(
@@ -252,84 +267,93 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _passCtrl,
             hint: 'Enter your password',
             obscure: _obscure,
-            gap: 8,
+            gap: 10,
             suffix: IconButton(
               icon: Icon(_obscure ? CupertinoIcons.eye : CupertinoIcons.eye_slash, size: 19),
               onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
-          Row(
-            children: [
-              Flexible(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => setState(() => _remember = !_remember),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Checkbox(
-                          value: _remember,
-                          activeColor: kAuthBrand,
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          onChanged: (v) => setState(() => _remember = v ?? false),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      const Flexible(
-                        child: Text('Remember me', style: TextStyle(color: kTextMuted, fontSize: 13.5)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const Spacer(),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: kAuthBrand,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                ),
-                onPressed: _loading ? null : _openForgotPassword,
-                child: const Text('Forgot password?'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          AuthButton(label: 'Log In', loading: _loading, onPressed: _login),
-          const SizedBox(height: 26),
-          const AuthSocialRow(),
-          if (kDebugMode) ...[
-            const SizedBox(height: 26),
-            const Text(
-              'Quick Demo Login',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: kTextMuted),
-            ),
-            const SizedBox(height: 10),
-            Row(
+
+          // Crisp pixel-aligned Remember me (left) & Forgot password? (right)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _loading ? null : () => _demoLogin(kDemoPatientEmail),
-                    icon: const Icon(CupertinoIcons.person_fill, size: 16),
-                    label: const Text('Patient'),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _remember = !_remember),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AuthCheckBox(
+                          value: _remember,
+                          onChanged: (v) => setState(() => _remember = v),
+                        ),
+                        const SizedBox(width: 9),
+                        const Text(
+                          'Remember me',
+                          style: TextStyle(
+                            color: kTextSub,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _loading ? null : () => _demoLogin(kDemoDoctorEmail),
-                    icon: const Icon(CupertinoIcons.heart_fill, size: 16),
-                    label: const Text('Doctor'),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _loading ? null : _openForgotPassword,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      'Forgot password?',
+                      style: TextStyle(
+                        color: kAuthBrand,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          AuthButton(label: 'Log In', loading: _loading, onPressed: _login),
+          const SizedBox(height: 22),
+
+          const AuthSocialRow(),
+
+          // Clean 1-tap Demo Login button synced with the selected Patient/Doctor tab above
+          if (kDebugMode && kUseDemoMode) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _loading ? null : () => _demoLogin(_selectedRole),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: kAuthFieldFill,
+                foregroundColor: kIndigoDark,
+                side: const BorderSide(color: kBorder),
+                minimumSize: const Size(0, 46),
+              ),
+              icon: Icon(
+                _selectedRole == UserRole.doctor
+                    ? CupertinoIcons.heart_fill
+                    : CupertinoIcons.person_fill,
+                size: 16,
+                color: kIndigoDark,
+              ),
+              label: Text(
+                _selectedRole == UserRole.doctor
+                    ? 'Quick Demo: Doctor Account'
+                    : 'Quick Demo: Patient Account',
+              ),
             ),
           ],
         ],
