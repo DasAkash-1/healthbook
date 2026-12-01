@@ -8,7 +8,11 @@ import 'clinic_store.dart';
 import 'medical_history_store.dart';
 
 // true thakle demo mode (local memory) e cholbe - Firebase ready hole false kore diba!
-const bool kUseDemoMode = true;
+// demo or firebase
+//
+//
+//////
+const bool kUseDemoMode = false;
 
 // debug build er demo credentials
 const String kDemoPassword = 'Demo1234';

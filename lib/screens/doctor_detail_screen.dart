@@ -154,6 +154,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
           consultationFee: fee,
           patientId: user.id,
           patientName: user.name,
+          patientEmail: user.email.isNotEmpty ? user.email : user.id,
           appointmentRef: tempRef,
         ),
       ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -6,13 +7,15 @@ import 'package:flutter/services.dart';
 
 import '../models/app_models.dart';
 import '../models/payment_models.dart';
+import '../services/auth_service.dart';
 import '../services/payment_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/email_otp_widget.dart';
 
-// 3-step Orange-White Checkout: 1. Booking Ticket -> 2. Payment -> 3. Finish
+// 4-step Orange-White Checkout: 1. Booking -> 2. Payment -> 3. Verify (Email OTP) -> 4. Finish
 class PaymentCheckoutScreen extends StatefulWidget {
   final Doctor doctor;
   final DateTime slotStart;
@@ -20,6 +23,7 @@ class PaymentCheckoutScreen extends StatefulWidget {
   final double consultationFee;
   final String patientId;
   final String patientName;
+  final String patientEmail;
   final String appointmentRef;
 
   const PaymentCheckoutScreen({
@@ -30,6 +34,7 @@ class PaymentCheckoutScreen extends StatefulWidget {
     required this.consultationFee,
     required this.patientId,
     required this.patientName,
+    this.patientEmail = '',
     required this.appointmentRef,
   });
 
@@ -46,12 +51,11 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   final _expCtrl = TextEditingController();
   final _cvvCtrl = TextEditingController();
 
-  int _step = 0; // 0 = Booking Ticket, 1 = Payment, 2 = Finish
+  int _step = 0; // 0 = Booking Ticket, 1 = Payment, 2 = Verify OTP, 3 = Finish
   PaymentMethod _method = PaymentMethod.bkash;
-  bool _processing = false;
   PaymentRecord? _receipt;
 
-  // 15 minute slot hold timer (reference screen er moto)
+  // 15 minute slot hold timer
   Timer? _holdTimer;
   int _holdSeconds = 15 * 60;
 
@@ -60,13 +64,31 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   double get _total => widget.consultationFee + _platformFee;
   DateTime get _slotEnd => widget.slotStart.add(kSlotLength);
 
+  // OTP pathanor email resolve kore (explicit email -> currentUser.email -> patientId)
+  String get _otpEmail {
+    if (widget.patientEmail.trim().isNotEmpty) return widget.patientEmail.trim();
+    final cur = authService.currentUser;
+    if (cur != null && cur.email.trim().isNotEmpty) return cur.email.trim();
+    return widget.patientId;
+  }
+
+  String get _accountMaskedPreview {
+    final raw = (_method.isMobileWallet ? _walletCtrl.text : _cardCtrl.text)
+        .replaceAll(RegExp(r'[\s-]'), '');
+    if (raw.length < 4) return '••••';
+    final last4 = raw.substring(raw.length - 4);
+    return _method.isMobileWallet && raw.length >= 7
+        ? '${raw.substring(0, 3)}****$last4'
+        : '•••• $last4';
+  }
+
   @override
   void initState() {
     super.initState();
     _holderCtrl.text = widget.patientName;
     _holdTimer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return t.cancel();
-      if (_holdSeconds > 0 && _step < 2) {
+      if (_holdSeconds > 0 && _step < 3) {
         setState(() => _holdSeconds -= 1);
       } else {
         t.cancel();
@@ -87,9 +109,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   }
 
   String _formatAmPm(DateTime dt) {
-    final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final period = dt.hour >= 12 ? 'pm' : 'am';
-    return '${two(hour12)}:${two(dt.minute)} $period';
+    final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'pm' : 'am'}';
   }
 
   String _formatDateLine(DateTime dt) {
@@ -105,14 +126,17 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       setState(() => _step = 0);
       return;
     }
-    if (_step == 2 && _receipt != null) {
+    if (_step == 2) {
+      setState(() => _step = 1);
+      return;
+    }
+    if (_step == 3 && _receipt != null) {
       Navigator.pop(context, PaymentCheckoutResult(receipt: _receipt!, goHome: false));
       return;
     }
     Navigator.pop(context);
   }
 
-  // top-right info button e tap korle fee ar auto-refund policy dekhabe
   void _showPolicySheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -130,21 +154,18 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: kBorder,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
               ),
             ),
             const SizedBox(height: 16),
             const Text(
-              'Booking & Refund Policy',
+              'Booking, OTP & Refund Policy',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark),
             ),
             const SizedBox(height: 10),
             const Text(
-              '• Your selected 20-minute slot is reserved for 15 minutes during checkout.\n'
-              '• A 2.5% digital booking fee covers instant confirmation and digital receipt storage.\n'
+              '• Every payment is protected by a 6-digit Email OTP sent to your registered email.\n'
+              '• Your selected 20-minute slot is held for 15 minutes during checkout.\n'
               '• If the doctor declines your request or you cancel before the visit starts, 100% of your payment is refunded automatically.',
               style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
             ),
@@ -154,11 +175,16 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     );
   }
 
-  Future<void> _submitPayment() async {
+  // Step 2 -> Step 3: wallet/card validate kore Email OTP step e pathay
+  void _goToOtpStep() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    setState(() => _processing = true);
+    FocusScope.of(context).unfocus();
+    setState(() => _step = 2);
+  }
+
+  // Step 3 -> Step 4: Email OTP verify howar sathe sathe payment process kore receipt dekhay
+  Future<void> _completeAfterOtp() async {
     try {
-      // TODO(otp): Next step e ekhane payment Email OTP verify add korbo
       final rec = await paymentService.processPayment(
         appointmentId: widget.appointmentRef,
         patientId: widget.patientId,
@@ -173,20 +199,18 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       _holdTimer?.cancel();
       setState(() {
         _receipt = rec;
-        _step = 2;
+        _step = 3;
       });
     } on PaymentException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
       }
-    } finally {
-      if (mounted) setState(() => _processing = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = ['Booking Ticket', 'Payment', 'Finish'][_step];
+    final title = ['Booking Ticket', 'Payment', 'Verify Payment', 'Finish'][_step];
 
     return PopScope(
       canPop: _step == 0,
@@ -198,15 +222,12 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              // 1. Clean iOS Top Bar (<   Title   (!))
+              // 1. Clean iOS Top Bar
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
                 child: Row(
                   children: [
-                    IosCircleButton(
-                      icon: CupertinoIcons.chevron_back,
-                      onTap: _handleBack,
-                    ),
+                    IosCircleButton(icon: CupertinoIcons.chevron_back, onTap: _handleBack),
                     Expanded(
                       child: Text(
                         title,
@@ -219,17 +240,14 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                         ),
                       ),
                     ),
-                    IosCircleButton(
-                      icon: CupertinoIcons.exclamationmark,
-                      onTap: _showPolicySheet,
-                    ),
+                    IosCircleButton(icon: CupertinoIcons.exclamationmark, onTap: _showPolicySheet),
                   ],
                 ),
               ),
 
-              // 2. 3-Step Orange Progress Stepper
+              // 2. 4-Step Orange Progress Stepper (Booking -> Payment -> Verify -> Finish)
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
                 child: _CheckoutStepper(currentStep: _step),
               ),
 
@@ -240,6 +258,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                   child: switch (_step) {
                     0 => _buildBookingStep(),
                     1 => _buildPaymentStep(),
+                    2 => _buildOtpStep(),
                     _ => _buildFinishStep(),
                   },
                 ),
@@ -264,17 +283,12 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
             children: [
-              // Signature perforated white ticket card (matching left reference screen!)
               _PerforatedTicketCard(
                 top: Column(
                   children: [
                     Text(
                       widget.patientName.isEmpty ? 'Patient' : widget.patientName,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: kTextDark,
-                      ),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark),
                     ),
                     const SizedBox(height: 3),
                     const Text(
@@ -286,30 +300,19 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                 bottom: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Doctor name + Visit type pill
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             doc.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: kTextDark,
-                            ),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kTextDark),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        StatusPill(
-                          label: badgeText,
-                          bg: kWarmCanvas,
-                          fg: kTextSub,
-                        ),
+                        StatusPill(label: badgeText, bg: kWarmCanvas, fg: kTextSub),
                       ],
                     ),
                     const SizedBox(height: 14),
-
-                    // Inner slot duration box (Start ··· 20 min ··· End)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       decoration: BoxDecoration(
@@ -324,15 +327,11 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               children: [
                                 const Text('START', style: TextStyle(fontSize: 10.5, color: kTextMuted, fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 3),
-                                Text(
-                                  _formatAmPm(widget.slotStart),
-                                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: kTextDark),
-                                ),
+                                Text(_formatAmPm(widget.slotStart),
+                                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: kTextDark)),
                                 const SizedBox(height: 2),
-                                Text(
-                                  _formatDateLine(widget.slotStart),
-                                  style: const TextStyle(fontSize: 11, color: kTextMuted),
-                                ),
+                                Text(_formatDateLine(widget.slotStart),
+                                    style: const TextStyle(fontSize: 11, color: kTextMuted)),
                               ],
                             ),
                           ),
@@ -342,10 +341,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               children: [
                                 const Text('Duration', style: TextStyle(fontSize: 10.5, color: kTextMuted)),
                                 const SizedBox(height: 2),
-                                Text(
-                                  '${kSlotLength.inMinutes} min',
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: kTextDark),
-                                ),
+                                Text('${kSlotLength.inMinutes} min',
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: kTextDark)),
                               ],
                             ),
                           ),
@@ -355,15 +352,11 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               children: [
                                 const Text('END', style: TextStyle(fontSize: 10.5, color: kTextMuted, fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 3),
-                                Text(
-                                  _formatAmPm(_slotEnd),
-                                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: kTextDark),
-                                ),
+                                Text(_formatAmPm(_slotEnd),
+                                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: kTextDark)),
                                 const SizedBox(height: 2),
-                                Text(
-                                  _formatDateLine(_slotEnd),
-                                  style: const TextStyle(fontSize: 11, color: kTextMuted),
-                                ),
+                                Text(_formatDateLine(_slotEnd),
+                                    style: const TextStyle(fontSize: 11, color: kTextMuted)),
                               ],
                             ),
                           ),
@@ -371,8 +364,6 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-
-                    // Ticket footer: chamber + fee
                     Row(
                       children: [
                         const Icon(CupertinoIcons.location, size: 15, color: kTextMuted),
@@ -396,6 +387,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                             color: kTextDark,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -405,7 +397,6 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
               ),
               const SizedBox(height: 22),
 
-              // Doctor & Fee Breakdown card (matching "Other Passenger's" clean section below)
               const Text(
                 'Specialist & Fee Breakdown',
                 style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: kTextDark),
@@ -418,11 +409,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                     children: [
                       Row(
                         children: [
-                          ProfileAvatar(
-                            name: doc.name,
-                            photoPath: doc.profilePhotoPath,
-                            radius: 21,
-                          ),
+                          ProfileAvatar(name: doc.name, photoPath: doc.profilePhotoPath, radius: 21),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -449,8 +436,6 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             ],
           ),
         ),
-
-        // Bottom Orange CTA
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
           child: SizedBox(
@@ -466,7 +451,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     );
   }
 
-  // ---------------- STEP 2: PAYMENT ----------------
+  // ---------------- STEP 2: PAYMENT METHOD & DETAILS ----------------
 
   Widget _buildPaymentStep() {
     final minsLeft = (_holdSeconds / 60).ceil().clamp(1, 15);
@@ -480,7 +465,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
               children: [
-                // Timer Notice Card (exact match to middle reference screen!)
+                // Timer Notice Card
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   decoration: BoxDecoration(
@@ -493,26 +478,14 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                       Container(
                         width: 34,
                         height: 34,
-                        decoration: const BoxDecoration(
-                          color: kOrangeSoft,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          CupertinoIcons.exclamationmark_circle,
-                          color: kOrange,
-                          size: 19,
-                        ),
+                        decoration: const BoxDecoration(color: kOrangeSoft, shape: BoxShape.circle),
+                        child: const Icon(CupertinoIcons.exclamationmark_circle, color: kOrange, size: 19),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'Please complete payment within $minsLeft min (${formatCountdown(_holdSeconds)}), or else your slot will be released.',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: kTextSub,
-                            height: 1.35,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          style: const TextStyle(fontSize: 12.5, color: kTextSub, height: 1.35, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ],
@@ -520,7 +493,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                // 3-column crisp white square-rounded brand logo grid (5 real logos!)
+                // 3-column real brand logos grid
                 GridView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -561,10 +534,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                             Expanded(
                               child: Center(
                                 child: m.logoAsset != null
-                                    ? Image.asset(
-                                        m.logoAsset!,
-                                        fit: BoxFit.contain,
-                                      )
+                                    ? Image.asset(m.logoAsset!, fit: BoxFit.contain)
                                     : Icon(CupertinoIcons.creditcard_fill, color: sel ? kOrange : kInkBlack),
                               ),
                             ),
@@ -587,7 +557,6 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                // Selected Payment Method Inputs
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(18),
@@ -598,11 +567,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                           children: [
                             Text(
                               '${_method.label} Details',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: kTextDark,
-                              ),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kTextDark),
                             ),
                             const Spacer(),
                             Text(
@@ -611,6 +576,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w900,
                                 color: kOrange,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ],
@@ -678,10 +644,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               Expanded(
                                 child: TextFormField(
                                   controller: _expCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Expiry',
-                                    hintText: '12/28',
-                                  ),
+                                  decoration: const InputDecoration(labelText: 'Expiry', hintText: '12/28'),
                                   validator: Validators.cardExpiry,
                                 ),
                               ),
@@ -695,10 +658,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                                     FilteringTextInputFormatter.digitsOnly,
                                     LengthLimitingTextInputFormatter(4),
                                   ],
-                                  decoration: const InputDecoration(
-                                    labelText: 'CVV',
-                                    hintText: '123',
-                                  ),
+                                  decoration: const InputDecoration(labelText: 'CVV', hintText: '123'),
                                   validator: Validators.cardCvv,
                                 ),
                               ),
@@ -709,13 +669,12 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
 
-                // Legal microcopy above button (matching middle reference screen!)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 14),
                   child: Text(
-                    'By clicking Make payment, you agree to Healthbook\'s Terms & Conditions and 100% auto-refund policy.',
+                    'Next, we will send a 6-digit Email OTP to confirm your payment safely.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: kTextMuted, height: 1.45),
                   ),
@@ -725,21 +684,14 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           ),
         ),
 
-        // Bottom Orange CTA
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
           child: SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: _processing ? null : _submitPayment,
+              onPressed: _goToOtpStep,
               style: ElevatedButton.styleFrom(backgroundColor: kOrange),
-              child: _processing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                    )
-                  : Text('Make payment • ${formatBdt(_total)}'),
+              child: Text('Continue to verify • ${formatBdt(_total)}'),
             ),
           ),
         ),
@@ -747,7 +699,113 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     );
   }
 
-  // ---------------- STEP 3: FINISH ----------------
+  // ---------------- STEP 3: EMAIL OTP PAYMENT VERIFICATION (SHARED PINPUT MODULE) ----------------
+
+  Widget _buildOtpStep() {
+    final summary =
+        'Payment of ${formatBdt(_total)} via ${_method.label} for ${widget.doctor.name}';
+
+    return ListView(
+      key: const ValueKey('step_verify_otp'),
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+      children: [
+        // Compact orange-themed authorization strip showing method logo + amount
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: kCard,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: kBorder),
+          ),
+          child: Row(
+            children: [
+              if (_method.logoAsset != null)
+                Container(
+                  width: 46,
+                  height: 38,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: kWarmCanvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: kBorder),
+                  ),
+                  child: Image.asset(_method.logoAsset!, fit: BoxFit.contain),
+                )
+              else
+                const Icon(CupertinoIcons.creditcard_fill, color: kOrange, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Authorizing ${_method.label} ($_accountMaskedPreview)',
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: kTextDark),
+                    ),
+                    Text(
+                      widget.doctor.name,
+                      style: const TextStyle(fontSize: 12, color: kTextSub),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                formatBdt(_total),
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w900,
+                  color: kOrange,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // White rounded card embedding our single shared EmailOtpWidget (with Pinput!)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(
+                  child: Icon(CupertinoIcons.shield_lefthalf_fill, color: kOrange, size: 36),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Confirm Payment with OTP',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: kTextDark),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Enter the 6-digit verification code sent to ${maskEmail(_otpEmail)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: kTextSub, height: 1.4),
+                ),
+                const SizedBox(height: 20),
+                EmailOtpWidget(
+                  email: _otpEmail,
+                  recipientName: widget.patientName,
+                  purpose: 'payment',
+                  actionSummary: summary,
+                  accentColor: kOrange,
+                  softBgColor: kOrangeSoft,
+                  fieldFillColor: kWarmCanvas,
+                  buttonLabel: 'Verify & Pay ${formatBdt(_total)}',
+                  onVerified: _completeAfterOtp,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------- STEP 4: FINISH ----------------
 
   Widget _buildFinishStep() {
     final rec = _receipt!;
@@ -758,12 +816,10 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Spacer(),
-
-          // Green check + subtle minimal confetti (matching right reference screen!)
           Center(
             child: SizedBox(
               width: 170,
-              height: 130,
+              height: 126,
               child: CustomPaint(
                 painter: _ConfettiPainter(),
                 child: Center(
@@ -774,18 +830,13 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                       color: Color(0xFF39A949),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      CupertinoIcons.checkmark_alt,
-                      color: Colors.white,
-                      size: 46,
-                    ),
+                    child: const Icon(CupertinoIcons.checkmark_alt, color: Colors.white, size: 46),
                   ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 14),
           const Text(
             'Congratulations!',
             textAlign: TextAlign.center,
@@ -802,9 +853,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
-          // Compact digital receipt card
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -815,6 +865,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                   _feeRow('Schedule', '${formatDay(widget.slotStart)} • ${_formatAmPm(widget.slotStart)}'),
                   const SizedBox(height: 8),
                   _feeRow('Paid via', '${rec.method.label} (${rec.accountMasked})'),
+                  const SizedBox(height: 8),
+                  _feeRow('Verification', 'Email OTP Verified'),
                   const Divider(height: 20, color: kBorder),
                   _feeRow('Amount Paid', formatBdt(rec.totalAmount), bold: true),
                 ],
@@ -823,7 +875,6 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           ),
           const Spacer(),
 
-          // Primary Orange Button -> View Ticket / Appointment
           ElevatedButton(
             onPressed: () => Navigator.pop(
               context,
@@ -833,8 +884,6 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             child: const Text('View Appointment'),
           ),
           const SizedBox(height: 10),
-
-          // Secondary White Bordered Button -> Back to Home
           OutlinedButton(
             onPressed: () => Navigator.pop(
               context,
@@ -847,45 +896,48 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     );
   }
 
+  // FIXED ALIGNMENT: Expanded on label + non-flex right-aligned tabular value
   Widget _feeRow(String label, String val, {bool bold = false}) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: bold ? 14.5 : 13,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-              color: bold ? kTextDark : kTextSub,
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: bold ? 14.5 : 13.5,
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+                color: bold ? kTextDark : kTextSub,
+              ),
             ),
           ),
-          const Spacer(),
-          Flexible(
-            child: Text(
-              val,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: bold ? 16 : 13.5,
-                fontWeight: FontWeight.w800,
-                color: bold ? kOrange : kTextDark,
-              ),
+          const SizedBox(width: 16),
+          Text(
+            val,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: bold ? 16 : 14,
+              fontWeight: FontWeight.w800,
+              color: bold ? kOrange : kTextDark,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
       );
 }
 
-// ---------------- 3-STEP ORANGE STEPPER ----------------
+// ---------------- 4-STEP ORANGE STEPPER ----------------
 
 class _CheckoutStepper extends StatelessWidget {
-  final int currentStep; // 0, 1, 2
+  final int currentStep; // 0, 1, 2, 3
   const _CheckoutStepper({required this.currentStep});
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Booking', 'Payment', 'Finish'];
+    const labels = ['Booking', 'Payment', 'Verify', 'Finish'];
 
     Widget node(int idx) {
-      final done = idx < currentStep || (currentStep == 2 && idx == 2);
+      final done = idx < currentStep || (currentStep == 3 && idx == 3);
       final active = idx == currentStep && !done;
       return Column(
         children: [
@@ -908,7 +960,7 @@ class _CheckoutStepper extends StatelessWidget {
           Text(
             labels[idx],
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: (done || active) ? FontWeight.w700 : FontWeight.w500,
               color: (done || active) ? kTextDark : kTextMuted,
             ),
@@ -932,6 +984,8 @@ class _CheckoutStepper extends StatelessWidget {
         node(1),
         line(currentStep >= 2),
         node(2),
+        line(currentStep >= 3),
+        node(3),
       ],
     );
   }
@@ -966,7 +1020,6 @@ class _PerforatedTicketCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
             child: top,
           ),
-          // Perforated notch divider (semicircular cutouts + dashed line)
           SizedBox(
             height: 22,
             child: Row(
