@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/medical_history_store.dart';
 import '../utils/app_colors.dart';
 import '../widgets/app_ui.dart';
@@ -26,12 +27,24 @@ class _MedicalHistoryScreenState extends State<MedicalHistoryScreen> {
   @override
   void initState() {
     super.initState();
+    _loadLocal();
+    _syncFromCloud();
+  }
+
+  void _loadLocal() {
     try {
       final h = medicalHistoryStore.historyFor(widget.patientId, _viewerId);
       if (h != null) _ctrls.fill(h);
+      _error = null;
     } on MedicalHistoryException catch (e) {
       _error = e.message;
     }
+  }
+
+  Future<void> _syncFromCloud() async {
+    await clinicalSyncService.refreshPatient(widget.patientId);
+    if (!mounted) return;
+    setState(_loadLocal);
   }
 
   @override

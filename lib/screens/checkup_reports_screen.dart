@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/checkup_report.dart';
 import '../services/auth_service.dart';
 import '../services/checkup_report_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
@@ -25,6 +26,17 @@ class CheckupReportsScreen extends StatefulWidget {
 
 class _CheckupReportsScreenState extends State<CheckupReportsScreen> {
   String get _viewerId => authService.currentUser?.id ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromCloud();
+  }
+
+  Future<void> _syncFromCloud() async {
+    await clinicalSyncService.refreshPatient(widget.patientId);
+    if (mounted) setState(() {});
+  }
 
   Future<void> _openCreateSheet() async {
     final created = await showModalBottomSheet<bool>(

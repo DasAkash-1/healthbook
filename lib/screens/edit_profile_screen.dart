@@ -1,7 +1,5 @@
 import 'dart:ui';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +7,7 @@ import '../models/app_models.dart';
 import '../models/medical_history.dart';
 import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/medical_history_store.dart';
 import '../utils/app_colors.dart';
 import '../utils/photo_picker_helper.dart';
@@ -235,23 +234,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           editorId: widget.user.id,
           history: updatedHistory,
         );
-        if (!kUseDemoMode && Firebase.apps.isNotEmpty) {
-          await FirebaseFirestore.instance.collection('users').doc(widget.user.id).set({
-            'medicalHistory': {
-              'allergies': updatedHistory.allergies,
-              'conditions': updatedHistory.conditions,
-              'surgeries': updatedHistory.surgeries,
-              'currentMedicines': updatedHistory.currentMedicines,
-              'bloodGroup': updatedHistory.bloodGroup,
-              'emergencyContactName': updatedHistory.emergencyContactName,
-              'emergencyContactRelationship': updatedHistory.emergencyContactRelationship,
-              'emergencyContactPhone': updatedHistory.emergencyContactPhone,
-              'heightCm': updatedHistory.heightCm,
-              'weightKg': updatedHistory.weightKg,
-              'updatedAt': Timestamp.fromDate(updatedHistory.updatedAt),
-            },
-          }, SetOptions(merge: true));
-        }
+        await clinicalSyncService.syncMedicalHistory(widget.user.id);
       }
 
       if (!mounted) return;

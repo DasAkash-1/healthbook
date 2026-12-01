@@ -11,7 +11,7 @@ class PrescriptionException implements Exception {
   String toString() => message;
 }
 
-// Limits for one medication. The backend should enforce the same limits.
+// Limits for one medication.
 const int kMinTimesPerDay = 1;
 const int kMaxTimesPerDay = 4;
 
@@ -28,28 +28,82 @@ class PrescribedMedicationEntry {
   });
 }
 
-// In-memory prescriptions. Replace with a Firebase version later, keeping the same methods.
-//
-// TODO(backend): every method below that reads or changes the maps should become a
-// database call. Keep the method names, the arguments and the PrescriptionException
-// messages the same, so no screen has to change. The access and verification rules in
-// this file must also be enforced on the server, not only here.
+// Prescriptions, recommended tests, doctor access grants & dose logs.
+// Syncs automatically to Firestore when [onChanged] is wired by ClinicalSyncService.
 class PrescriptionStore {
   final ClinicStore _clinic;
   final DateTime Function() _clock;
 
-  final Map<String, List<PrescriptionRecord>> _records = {}; // patientId -> prescription records
-  final Map<String, List<PrescriptionVersion>> _history = {}; // patientId -> doctor changes
-  final Map<String, Set<String>> _access = {}; // patientId -> doctorIds with access
-  final Map<String, List<DoseLog>> _doseLogs = {}; // patientId -> dose logs
+  final Map<String, List<PrescriptionRecord>> _records = {};
+  final Map<String, List<PrescriptionVersion>> _history = {};
+  final Map<String, Set<String>> _access = {};
+  final Map<String, List<DoseLog>> _doseLogs = {};
+
   int _nextMedId = 1;
   int _nextTestId = 1;
   int _nextRecordId = 1;
+
+  // Hook invoked after any patient data mutation so ClinicalSyncService persists to Firestore.
+  void Function(String patientId)? onChanged;
 
   PrescriptionStore(this._clinic, {DateTime Function()? clock})
       : _clock = clock ?? DateTime.now;
 
   DateTime _now() => _clock();
+
+  String _uniqueId(String prefix, int seq) =>
+      '${prefix}_${DateTime.now().microsecondsSinceEpoch}_$seq';
+
+  void _notifyChanged(String patientId) => onChanged?.call(patientId);
+
+  // ---------- Hydration & Cache Helpers (for Firestore sync) ----------
+
+  List<String> authorizedDoctorIdsFor(String patientId) =>
+      List.unmodifiable(_access[patientId] ?? const <String>{});
+
+  List<PrescriptionVersion> rawHistoryFor(String patientId) =>
+      List.unmodifiable(_history[patientId] ?? const <PrescriptionVersion>[]);
+
+  void hydratePatient({
+    required String patientId,
+    Set<String>? authorizedDoctors,
+    List<PrescriptionRecord>? records,
+    List<PrescriptionVersion>? history,
+    List<DoseLog>? doseLogs,
+  }) {
+    if (authorizedDoctors != null) {
+      _access[patientId] = Set<String>.from(authorizedDoctors);
+    }
+    if (records != null) {
+      _records[patientId] = records
+          .map((r) => PrescriptionRecord(
+                id: r.id,
+                patientId: r.patientId,
+                doctorId: r.doctorId,
+                doctorName: r.doctorName,
+                date: r.date,
+                medications: List<Medication>.from(r.medications),
+                recommendedTests: List<RecommendedTest>.from(r.recommendedTests),
+                isExternal: r.isExternal,
+                externalFileName: r.externalFileName,
+                externalFilePath: r.externalFilePath,
+              ))
+          .toList();
+    }
+    if (history != null) {
+      _history[patientId] = List<PrescriptionVersion>.from(history);
+    }
+    if (doseLogs != null) {
+      _doseLogs[patientId] = List<DoseLog>.from(doseLogs);
+    }
+  }
+
+  void clearAll() {
+    _records.clear();
+    _history.clear();
+    _access.clear();
+    _doseLogs.clear();
+  }
 
   // ---------- Access (patient) ----------
 
@@ -66,7 +120,6 @@ class PrescriptionStore {
     return _access[patientId]?.contains(doctorId) ?? false;
   }
 
-  // TODO(backend): save the access grant in the database.
   void grantAccess(String patientId, String doctorId) {
     if (!eligibleDoctorIds(patientId).contains(doctorId)) {
       throw PrescriptionException(
@@ -74,11 +127,12 @@ class PrescriptionStore {
       );
     }
     _access.putIfAbsent(patientId, () => <String>{}).add(doctorId);
+    _notifyChanged(patientId);
   }
 
-  // TODO(backend): remove the access grant from the database.
   void revokeAccess(String patientId, String doctorId) {
     _access[patientId]?.remove(doctorId);
+    _notifyChanged(patientId);
   }
 
   List<String> patientsGrantingAccess(String doctorId) {
@@ -182,7 +236,6 @@ class PrescriptionStore {
     );
   }
 
-  // Checks one medication's fields. Used for new prescriptions and for edits.
   void _validateMedication(Medication m) {
     if (m.name.trim().isEmpty) {
       throw PrescriptionException('Enter the medicine name.');
@@ -206,7 +259,6 @@ class PrescriptionStore {
     }
   }
 
-  // TODO(backend): save the record and its history entry together in one database write.
   PrescriptionRecord createPrescription({
     required String patientId,
     required String doctorId,
@@ -215,7 +267,9 @@ class PrescriptionStore {
   }) {
     _requireDoctorEditAccess(patientId, doctorId);
     if (medications.isEmpty && recommendedTests.isEmpty) {
-      throw PrescriptionException('A prescription must contain at least one medication or recommended test.');
+      throw PrescriptionException(
+        'A prescription must contain at least one medication or recommended test.',
+      );
     }
     for (final m in medications) {
       _validateMedication(m);
@@ -227,27 +281,31 @@ class PrescriptionStore {
     final doctorName = _clinic.doctorById(doctorId)?.name ?? 'Doctor';
     final now = _now();
 
-    final processedMeds = medications.map((m) => Medication(
-      id: m.id.isEmpty ? 'med-${_nextMedId++}' : m.id,
-      name: m.name.trim(),
-      dose: m.dose.trim(),
-      timesPerDay: m.timesPerDay,
-      instructions: m.instructions.trim(),
-      remainingDoses: m.remainingDoses,
-    )).toList();
+    final processedMeds = medications
+        .map((m) => Medication(
+              id: m.id.isEmpty ? _uniqueId('med', _nextMedId++) : m.id,
+              name: m.name.trim(),
+              dose: m.dose.trim(),
+              timesPerDay: m.timesPerDay,
+              instructions: m.instructions.trim(),
+              remainingDoses: m.remainingDoses,
+            ))
+        .toList();
 
-    final processedTests = recommendedTests.map((t) => RecommendedTest(
-      id: t.id.isEmpty ? 'test-${_nextTestId++}' : t.id,
-      name: t.name.trim(),
-      instructions: t.instructions.trim(),
-      status: 'Pending',
-      recommendingDoctorId: doctorId,
-      recommendingDoctorName: doctorName,
-      recommendedAt: now,
-    )).toList();
+    final processedTests = recommendedTests
+        .map((t) => RecommendedTest(
+              id: t.id.isEmpty ? _uniqueId('test', _nextTestId++) : t.id,
+              name: t.name.trim(),
+              instructions: t.instructions.trim(),
+              status: 'Pending',
+              recommendingDoctorId: doctorId,
+              recommendingDoctorName: doctorName,
+              recommendedAt: now,
+            ))
+        .toList();
 
     final record = PrescriptionRecord(
-      id: 'rec-${_nextRecordId++}',
+      id: _uniqueId('rec', _nextRecordId++),
       patientId: patientId,
       doctorId: doctorId,
       doctorName: doctorName,
@@ -267,11 +325,11 @@ class PrescriptionStore {
       summaryParts.add('${processedTests.length} recommended test(s)');
     }
     _recordVersion(patientId, doctorId, 'Prescribed: ${summaryParts.join(', ')}');
+    _notifyChanged(patientId);
 
     return record;
   }
 
-  // Backward compatibility method
   Medication addMedication({
     required String patientId,
     required String doctorId,
@@ -282,7 +340,7 @@ class PrescriptionStore {
     required int remainingDoses,
   }) {
     final med = Medication(
-      id: 'med-${_nextMedId++}',
+      id: _uniqueId('med', _nextMedId++),
       name: name.trim(),
       dose: dose.trim(),
       timesPerDay: timesPerDay,
@@ -298,7 +356,6 @@ class PrescriptionStore {
     return med;
   }
 
-  // TODO(backend): update the medication and add the history entry in one database write.
   void updateMedication({
     required String patientId,
     required String doctorId,
@@ -333,9 +390,9 @@ class PrescriptionStore {
       throw PrescriptionException('Medication not found.');
     }
     _recordVersion(patientId, doctorId, 'Updated medication ${cleaned.name}');
+    _notifyChanged(patientId);
   }
 
-  // TODO(backend): delete the medication and add the history entry in one database write.
   void removeMedication({
     required String patientId,
     required String doctorId,
@@ -352,6 +409,7 @@ class PrescriptionStore {
       if (index != -1) {
         final removed = r.medications.removeAt(index);
         _recordVersion(patientId, doctorId, 'Removed ${removed.name}');
+        _notifyChanged(patientId);
         return;
       }
     }
@@ -360,7 +418,6 @@ class PrescriptionStore {
 
   // ---------- Patient Uploads (External Prescriptions & Test Results) ----------
 
-  // TODO(backend): upload the PDF to file storage and keep its storage link here instead of a phone file path.
   PrescriptionRecord uploadExternalPrescription({
     required String patientId,
     required String fileName,
@@ -370,7 +427,7 @@ class PrescriptionStore {
       throw PrescriptionException('Invalid file name.');
     }
     final record = PrescriptionRecord(
-      id: 'ext-${_nextRecordId++}',
+      id: _uniqueId('ext', _nextRecordId++),
       patientId: patientId,
       date: _now(),
       isExternal: true,
@@ -378,10 +435,10 @@ class PrescriptionStore {
       externalFilePath: filePath.trim(),
     );
     _records.putIfAbsent(patientId, () => <PrescriptionRecord>[]).add(record);
+    _notifyChanged(patientId);
     return record;
   }
 
-  // TODO(backend): delete the record and its stored file.
   void removeExternalPrescription({
     required String patientId,
     required String recordId,
@@ -389,9 +446,9 @@ class PrescriptionStore {
     final list = _records[patientId];
     if (list == null) return;
     list.removeWhere((r) => r.id == recordId && r.isExternal);
+    _notifyChanged(patientId);
   }
 
-  // TODO(backend): upload the file to file storage and keep its storage link here instead of a phone file path.
   void uploadTestResult({
     required String patientId,
     required String testId,
@@ -421,11 +478,11 @@ class PrescriptionStore {
     if (!updated) {
       throw PrescriptionException('Recommended test not found.');
     }
+    _notifyChanged(patientId);
   }
 
   // ---------- Dose logging (patient) ----------
 
-  // TODO(backend): save the new dose count and the dose log together in one database write.
   void logDose({
     required String patientId,
     required String medicationId,
@@ -463,6 +520,7 @@ class PrescriptionStore {
             scheduledFor: scheduledFor,
           ),
         );
+    _notifyChanged(patientId);
   }
 
   bool _isSlotLogged(String patientId, String medicationId, DateTime slot) {
@@ -470,9 +528,6 @@ class PrescriptionStore {
     return logs.any((l) => l.medicationId == medicationId && l.scheduledFor == slot);
   }
 
-  // Records the dose that was due at [slot] as taken or skipped. Each dose can only be
-  // recorded once, so a second tap, on the card or on a notification, cannot take it
-  // twice. Use undoDoseForSlot to correct a mistake.
   void logDoseForSlot({
     required String patientId,
     required String medicationId,
@@ -482,7 +537,6 @@ class PrescriptionStore {
     if (_isSlotLogged(patientId, medicationId, slot)) {
       throw PrescriptionException('This dose was already recorded.');
     }
-    // A dose can only be recorded around its own time, not a day early or hours late.
     final now = _now();
     if (now.isBefore(slot.subtract(kDoseEarlyWindow)) ||
         now.isAfter(slot.add(kDoseGracePeriod))) {
@@ -496,8 +550,6 @@ class PrescriptionStore {
     );
   }
 
-  // Takes back a dose recorded by mistake, as long as it is within kDoseUndoWindow.
-  // A dose that was marked as taken is given back to the doses left.
   void undoDoseForSlot({
     required String patientId,
     required String medicationId,
@@ -530,9 +582,9 @@ class PrescriptionStore {
       }
     }
     logs.removeAt(index);
+    _notifyChanged(patientId);
   }
 
-  // Doses already taken or skipped, by medicine id. Reminders are not planned for these.
   Map<String, Set<DateTime>> loggedSlotsFor(String patientId) {
     final result = <String, Set<DateTime>>{};
     for (final log in _doseLogs[patientId] ?? const <DoseLog>[]) {

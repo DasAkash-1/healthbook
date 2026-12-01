@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/prescription_store.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
@@ -28,6 +29,17 @@ class TestResultsScreen extends StatefulWidget {
 
 class _TestResultsScreenState extends State<TestResultsScreen> {
   String get _viewerId => authService.currentUser?.id ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromCloud();
+  }
+
+  Future<void> _syncFromCloud() async {
+    await clinicalSyncService.refreshPatient(widget.patientId);
+    if (mounted) setState(() {});
+  }
 
   void _toast(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));

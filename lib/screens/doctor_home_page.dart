@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/payment_service.dart';
 import '../services/prescription_store.dart';
 import '../theme/app_theme.dart';
@@ -106,9 +107,13 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
   Future<void> _syncEarnings() async {
     final id = authService.currentUser?.id;
     if (id == null) return;
-    await clinicStore.loadDoctors();
-    await clinicStore.loadAppointmentsForUser(id, isDoctor: true);
-    await paymentService.loadPaymentsForUser(userId: id, isDoctor: true);
+    clinicalSyncService.initHooks();
+    await Future.wait([
+      clinicStore.loadDoctors(),
+      clinicStore.loadAppointmentsForUser(id, isDoctor: true),
+      clinicalSyncService.loadForDoctor(id),
+      paymentService.loadPaymentsForUser(userId: id, isDoctor: true),
+    ]);
     if (mounted) setState(() {});
   }
 
@@ -133,6 +138,7 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
       0 => _DashboardTab(
           doctorId: doctorId,
           onSwitchTab: (i) => setState(() => _tab = i),
+          onRefresh: _syncEarnings,
           onOpenNotifications: ({int initialFilter = 0}) =>
               _openNotifications(doctorId, initialFilter: initialFilter),
         ),
@@ -169,11 +175,13 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
 class _DashboardTab extends StatefulWidget {
   final String doctorId;
   final ValueChanged<int> onSwitchTab;
+  final Future<void> Function() onRefresh;
   final Future<void> Function({int initialFilter}) onOpenNotifications;
 
   const _DashboardTab({
     required this.doctorId,
     required this.onSwitchTab,
+    required this.onRefresh,
     required this.onOpenNotifications,
   });
 
@@ -255,8 +263,12 @@ class _DashboardTabState extends State<_DashboardTab> {
         ),
       ),
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
+        child: RefreshIndicator(
+          color: kPrimaryBlue,
+          onRefresh: widget.onRefresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
           children: [
             Row(
               children: [
@@ -442,6 +454,7 @@ class _DashboardTabState extends State<_DashboardTab> {
             else
               for (final a in shownQueue) _appointmentCard(a),
           ],
+          ),
         ),
       ),
     );

@@ -10,24 +10,28 @@ class MedicalHistoryException implements Exception {
   String toString() => message;
 }
 
-// In-memory medical history. Replace with a Firebase version later, keeping the same methods.
-//
-// TODO(backend): read and write the history in the database. Keep the method names and
-// the MedicalHistoryException messages the same. The access rules below must also be
-// enforced on the server, not only here.
-//
-// Rules:
-// - The patient can view and update their own history.
-// - A doctor can only view it, and only with the patient's access (same grant as prescriptions).
-// - Nobody but the patient can change it.
+// Patient-owned medical history store.
+// Syncs automatically to Firestore when [onChanged] is wired by ClinicalSyncService.
 class MedicalHistoryStore {
   final PrescriptionStore _access;
   final Map<String, MedicalHistory> _records = {};
 
+  void Function(String patientId)? onChanged;
+
   MedicalHistoryStore(this._access);
 
-  // Returns the patient's medical history (or null if not saved yet) after checking view access.
-  // TODO(backend): read the history from the database.
+  MedicalHistory? rawHistoryFor(String patientId) => _records[patientId];
+
+  void hydratePatient(String patientId, MedicalHistory? history) {
+    if (history == null) {
+      _records.remove(patientId);
+    } else {
+      _records[patientId] = history;
+    }
+  }
+
+  void clearAll() => _records.clear();
+
   MedicalHistory? historyFor(String patientId, String viewerId) {
     if (!_access.canView(patientId, viewerId)) {
       throw MedicalHistoryException('You do not have access to this medical history.');
@@ -35,8 +39,6 @@ class MedicalHistoryStore {
     return _records[patientId];
   }
 
-  // Saves [history] for [patientId]; only the patient themselves may edit, and allergies are required.
-  // TODO(backend): save the history in the database.
   void save({
     required String patientId,
     required String editorId,
@@ -49,8 +51,8 @@ class MedicalHistoryStore {
       throw MedicalHistoryException('Allergies are required. Write "None" if you have none.');
     }
     _records[patientId] = history;
+    onChanged?.call(patientId);
   }
 }
 
-// The app-wide medical history store.
 final MedicalHistoryStore medicalHistoryStore = MedicalHistoryStore(prescriptionStore);

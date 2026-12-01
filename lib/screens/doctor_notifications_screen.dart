@@ -32,6 +32,11 @@ class DoctorNotificationsScreen extends StatefulWidget {
 class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
   late int _filter = widget.initialFilter;
 
+  Future<void> _refresh() async {
+    await clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true);
+    if (mounted) setState(() {});
+  }
+
   String _formatAmPm(DateTime dt) {
     final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
     return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
@@ -207,8 +212,12 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       subtitle: 'New patient booking requests and upcoming visit reminders will appear here.',
                       accentColor: kPrimaryBlue,
                     )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 28),
+                  : RefreshIndicator(
+                      color: kPrimaryBlue,
+                      onRefresh: _refresh,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 2, 20, 28),
                       children: [
                         if (showRequests && requests.isNotEmpty) ...[
                           _sectionTitle('Booking Requests', requests.length, kPrimaryBlue),
@@ -228,6 +237,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                           for (final a in cancelled) _cancelledCard(a),
                         ],
                       ],
+                      ),
                     ),
             ),
           ],

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/prescription_store.dart';
 import '../services/reminder_schedule_store.dart';
 import '../services/reminder_service.dart';
@@ -48,9 +49,15 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   @override
   void initState() {
     super.initState();
+    _syncFromCloud();
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) _refresh();
     });
+  }
+
+  Future<void> _syncFromCloud() async {
+    await clinicalSyncService.refreshPatient(widget.patientId);
+    if (mounted) setState(() {});
   }
 
   @override

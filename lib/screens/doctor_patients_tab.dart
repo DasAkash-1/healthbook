@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/prescription_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
@@ -54,6 +55,14 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
   String _query = '';
   int _filter = 0;
 
+  Future<void> _refresh() async {
+    await Future.wait([
+      clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true),
+      clinicalSyncService.loadForDoctor(widget.doctorId),
+    ]);
+    if (mounted) setState(() {});
+  }
+
   List<_PatientRosterItem> _buildRoster() {
     final now = DateTime.now();
     final appts = clinicStore.appointmentsForDoctor(widget.doctorId);
@@ -74,7 +83,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
       final list = List<Appointment>.from(entry.value)
         ..sort((a, b) => b.start.compareTo(a.start));
 
-      String name = pid;
+      String name = clinicalSyncService.patientNameFor(pid) ?? pid;
       for (final a in list) {
         if (a.patientName.trim().isNotEmpty) {
           name = a.patientName.trim();
@@ -353,11 +362,16 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                           : 'Try clearing your search or switching filters.',
                       accentColor: kPrimaryBlue,
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 112),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 14),
-                      itemBuilder: (_, i) => _patientCard(filtered[i]),
+                  : RefreshIndicator(
+                      color: kPrimaryBlue,
+                      onRefresh: _refresh,
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 2, 20, 112),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 14),
+                        itemBuilder: (_, i) => _patientCard(filtered[i]),
+                      ),
                     ),
             ),
           ],

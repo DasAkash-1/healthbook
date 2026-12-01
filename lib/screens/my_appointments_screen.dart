@@ -22,6 +22,16 @@ class MyAppointmentsScreen extends StatefulWidget {
 }
 
 class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
+  Future<void> _refresh() async {
+    final user = authService.currentUser;
+    if (user == null) return;
+    await Future.wait([
+      clinicStore.loadDoctors(),
+      clinicStore.loadAppointmentsForUser(user.id, isDoctor: false),
+    ]);
+    if (mounted) setState(() {});
+  }
+
   String _fmtAmPm(DateTime dt) {
     final h12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
     return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
@@ -144,8 +154,12 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
                         if (mounted) setState(() {});
                       }),
                     )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
+                  : RefreshIndicator(
+                      color: kPrimaryBlue,
+                      onRefresh: _refresh,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
                       children: [
                         if (upcoming.isNotEmpty) ...[
                           Row(
@@ -169,6 +183,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
                           for (final a in past) _pastCard(a),
                         ],
                       ],
+                      ),
                     ),
             ),
           ],

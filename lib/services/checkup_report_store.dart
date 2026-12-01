@@ -11,7 +11,6 @@ class CheckupReportException implements Exception {
   String toString() => message;
 }
 
-// Reasonable clinical bounds for optional vitals so typos are caught early.
 const int kMinHeartRateBpm = 20;
 const int kMaxHeartRateBpm = 250;
 const double kMinTemperatureC = 30.0;
@@ -19,21 +18,17 @@ const double kMaxTemperatureC = 45.0;
 const double kMinWeightKg = 1.0;
 const double kMaxWeightKg = 350.0;
 
-// In-memory store for doctor-authored checkup reports.
-// Mirrors the access and verification rules of PrescriptionStore so that:
-// 1. Only a verified doctor with active patient access can write a report.
-// 2. Only the patient or a doctor with access can read a patient's reports.
-//
-// TODO(backend): move storage to cloud database and enforce verification + access
-// checks server-side.
+// Store for doctor-authored checkup reports.
+// Syncs automatically to Firestore when [onChanged] is wired by ClinicalSyncService.
 class CheckupReportStore {
   final ClinicStore _clinic;
   final PrescriptionStore _prescriptions;
   final DateTime Function() _clock;
 
-  // Maps patientId -> list of checkup reports for that patient.
   final Map<String, List<CheckupReport>> _reportsByPatient = {};
   int _nextId = 1;
+
+  void Function(String patientId)? onChanged;
 
   CheckupReportStore(
     this._clinic,
@@ -43,14 +38,20 @@ class CheckupReportStore {
 
   DateTime _now() => _clock();
 
-  // Returns true if [viewerId] is the patient themselves or a doctor with access.
+  List<CheckupReport> rawReportsFor(String patientId) =>
+      List.unmodifiable(_reportsByPatient[patientId] ?? const <CheckupReport>[]);
+
+  void hydratePatient(String patientId, List<CheckupReport> reports) {
+    _reportsByPatient[patientId] = List<CheckupReport>.from(reports);
+  }
+
+  void clearAll() => _reportsByPatient.clear();
+
   bool canView(String patientId, String viewerId) {
     if (viewerId.isEmpty) return false;
     return viewerId == patientId || _prescriptions.hasAccess(patientId, viewerId);
   }
 
-  // Returns all checkup reports for [patientId] sorted newest-first.
-  // Throws CheckupReportException if [viewerId] is not allowed to view them.
   List<CheckupReport> reportsFor(String patientId, String viewerId) {
     if (!canView(patientId, viewerId)) {
       throw CheckupReportException(
@@ -63,7 +64,6 @@ class CheckupReportStore {
     return List.unmodifiable(list);
   }
 
-  // Validates and stores a new checkup report created by [doctorId] for [patientId].
   CheckupReport createReport({
     required String patientId,
     required String doctorId,
@@ -75,7 +75,6 @@ class CheckupReportStore {
     String clinicalNotes = '',
     String followUpAdvice = '',
   }) {
-    // Enforce clinical trust rules: doctor must be verified and have patient access.
     if (!_clinic.isVerified(doctorId)) {
       throw CheckupReportException(
         'Only verified doctors can create checkup reports.',
@@ -94,7 +93,6 @@ class CheckupReportStore {
       );
     }
 
-    // Validate optional vitals only when provided.
     if (heartRateBpm != null &&
         (heartRateBpm < kMinHeartRateBpm || heartRateBpm > kMaxHeartRateBpm)) {
       throw CheckupReportException(
@@ -116,7 +114,7 @@ class CheckupReportStore {
 
     final doctor = _clinic.doctorById(doctorId);
     final report = CheckupReport(
-      id: 'report-${_nextId++}',
+      id: 'report_${DateTime.now().microsecondsSinceEpoch}_${_nextId++}',
       patientId: patientId,
       doctorId: doctorId,
       doctorName: doctor?.name ?? 'Doctor',
@@ -134,11 +132,11 @@ class CheckupReportStore {
     _reportsByPatient
         .putIfAbsent(patientId, () => <CheckupReport>[])
         .add(report);
+    onChanged?.call(patientId);
     return report;
   }
 }
 
-// App-wide singleton store wired to ClinicStore and PrescriptionStore.
 final CheckupReportStore checkupReportStore = CheckupReportStore(
   clinicStore,
   prescriptionStore,

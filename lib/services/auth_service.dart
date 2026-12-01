@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/app_models.dart';
 import '../models/medical_history.dart';
 import 'clinic_store.dart';
+import 'clinical_sync_service.dart';
 import 'medical_history_store.dart';
 
 // true thakle demo mode (local memory) e cholbe - Firebase ready hole false kore diba!
@@ -433,20 +434,24 @@ class FirebaseAuthService implements AuthService {
         'specialty': profile.specialty,
         'licenseNumber': profile.licenseNumber?.trim(),
         if (history != null)
-          'medicalHistory': {
-            'allergies': history.allergies,
-            'conditions': history.conditions,
-            'surgeries': history.surgeries,
-            'currentMedicines': history.currentMedicines,
-            'bloodGroup': history.bloodGroup,
-            'emergencyContactName': history.emergencyContactName,
-            'emergencyContactRelationship': history.emergencyContactRelationship,
-            'emergencyContactPhone': history.emergencyContactPhone,
-            'heightCm': history.heightCm,
-            'weightKg': history.weightKg,
-            'updatedAt': Timestamp.fromDate(history.updatedAt),
-          },
+          'medicalHistory': ClinicalSyncService.medicalHistoryToMap(history),
       });
+
+      if (role == UserRole.patient) {
+        batch.set(_db.collection('patient_records').doc(uid), {
+          'patientId': uid,
+          'patientName': profile.name,
+          'authorizedDoctors': <String>[],
+          if (history != null)
+            'medicalHistory': ClinicalSyncService.medicalHistoryToMap(history),
+          'prescriptions': <Map<String, dynamic>>[],
+          'prescriptionHistory': <Map<String, dynamic>>[],
+          'doseLogs': <Map<String, dynamic>>[],
+          'checkupReports': <Map<String, dynamic>>[],
+          'reminderTimes': <String, dynamic>{},
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
 
       if (role == UserRole.doctor) {
         batch.set(_db.collection('doctors').doc(uid), {
@@ -518,27 +523,11 @@ class FirebaseAuthService implements AuthService {
       homeAddress: data['homeAddress'] as String?,
     );
 
-    final h = data['medicalHistory'] as Map<String, dynamic>?;
-    if (role == UserRole.patient && h != null) {
-      medicalHistoryStore.save(
-        patientId: uid,
-        editorId: uid,
-        history: MedicalHistory(
-          allergies: h['allergies'] as String? ?? 'None',
-          conditions: h['conditions'] as String? ?? '',
-          surgeries: h['surgeries'] as String? ?? '',
-          currentMedicines: h['currentMedicines'] as String? ?? '',
-          bloodGroup: h['bloodGroup'] as String? ?? '',
-          emergencyContactName: h['emergencyContactName'] as String? ?? '',
-          emergencyContactRelationship:
-              h['emergencyContactRelationship'] as String? ?? '',
-          emergencyContactPhone: h['emergencyContactPhone'] as String? ?? '',
-          heightCm: (h['heightCm'] as num?)?.toDouble(),
-          weightKg: (h['weightKg'] as num?)?.toDouble(),
-          updatedAt: (h['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        ),
-      );
-    }
+    // Set current user first so ClinicalSyncService knows who is signed in
+    _current = user;
+    clinicalSyncService.initHooks();
+    clinicStore.clearLiveAppointments();
+    clinicalSyncService.clearLiveCache();
 
     try {
       await clinicStore.loadDoctors();
@@ -546,9 +535,7 @@ class FirebaseAuthService implements AuthService {
       debugPrint('doctor load hoyni: $e');
     }
 
-    // Logged-in user er saved appointments Firestore theke load kore nilam
     try {
-      clinicStore.clearLiveAppointments();
       await clinicStore.loadAppointmentsForUser(
         uid,
         isDoctor: role == UserRole.doctor,
@@ -557,13 +544,30 @@ class FirebaseAuthService implements AuthService {
       debugPrint('appointments load hoyni: $e');
     }
 
-    _current = user;
+    try {
+      if (role == UserRole.patient) {
+        final fallbackHistory = ClinicalSyncService.medicalHistoryFromMap(
+          data['medicalHistory'] as Map<String, dynamic>?,
+        );
+        await clinicalSyncService.loadForPatient(
+          uid,
+          patientName: user.name,
+          fallbackUserHistory: fallbackHistory,
+        );
+      } else {
+        await clinicalSyncService.loadForDoctor(uid);
+      }
+    } catch (e) {
+      debugPrint('clinical records load hoyni: $e');
+    }
+
     return user;
   }
 
   @override
   void logout() {
     clinicStore.clearLiveAppointments();
+    clinicalSyncService.clearLiveCache();
     _auth.signOut();
     _current = null;
   }

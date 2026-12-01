@@ -6,6 +6,7 @@ import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/checkup_report_store.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/medical_history_store.dart';
 import '../services/payment_service.dart';
 import '../services/prescription_store.dart';
@@ -48,10 +49,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _sync() async {
     final u = authService.currentUser;
     if (u == null) return;
-    await clinicStore.loadDoctors();
-    await clinicStore.loadAppointmentsForUser(u.id, isDoctor: false);
+    clinicalSyncService.initHooks();
+    await Future.wait([
+      clinicStore.loadDoctors(),
+      clinicStore.loadAppointmentsForUser(u.id, isDoctor: false),
+      clinicalSyncService.loadForPatient(u.id, patientName: u.name),
+      paymentService.loadPaymentsForUser(userId: u.id, isDoctor: false),
+    ]);
     reminderService.refreshFor(u.id);
-    await paymentService.loadPaymentsForUser(userId: u.id, isDoctor: false);
     if (mounted) setState(() {});
   }
 
@@ -117,8 +122,12 @@ class _HomePageState extends State<HomePage> {
     return Container(
       decoration: const BoxDecoration(gradient: AppTheme.softBlueBackdrop),
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
+        child: RefreshIndicator(
+          color: kPrimaryBlue,
+          onRefresh: _sync,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
           children: [
             // Clean iOS Header: Bold Space Grotesk greeting on left, Search + Avatar on right
             Row(
@@ -248,6 +257,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -896,8 +906,12 @@ class _HomePageState extends State<HomePage> {
     return Container(
       color: kWarmCanvas,
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
+        child: RefreshIndicator(
+          color: kOrange,
+          onRefresh: _sync,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
           children: [
             Text('Health Records', style: AppTheme.pageTitle()),
             const SizedBox(height: 4),
@@ -976,6 +990,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );
