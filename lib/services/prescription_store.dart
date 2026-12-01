@@ -1,5 +1,6 @@
 import '../models/app_models.dart';
 import '../models/prescription_models.dart';
+import '../utils/dose_schedule.dart';
 import 'clinic_store.dart';
 
 class PrescriptionException implements Exception {
@@ -429,6 +430,7 @@ class PrescriptionStore {
     required String patientId,
     required String medicationId,
     required bool taken,
+    DateTime? scheduledFor,
   }) {
     final recs = _records[patientId] ?? [];
     bool found = false;
@@ -454,8 +456,91 @@ class PrescriptionStore {
     }
 
     _doseLogs.putIfAbsent(patientId, () => <DoseLog>[]).add(
-          DoseLog(medicationId: medicationId, at: _now(), taken: taken),
+          DoseLog(
+            medicationId: medicationId,
+            at: _now(),
+            taken: taken,
+            scheduledFor: scheduledFor,
+          ),
         );
+  }
+
+  bool _isSlotLogged(String patientId, String medicationId, DateTime slot) {
+    final logs = _doseLogs[patientId] ?? const <DoseLog>[];
+    return logs.any((l) => l.medicationId == medicationId && l.scheduledFor == slot);
+  }
+
+  // Records the dose that was due at [slot] as taken or skipped. Each dose can only be
+  // recorded once, so a second tap, on the card or on a notification, cannot take it
+  // twice. Use undoDoseForSlot to correct a mistake.
+  void logDoseForSlot({
+    required String patientId,
+    required String medicationId,
+    required DateTime slot,
+    required bool taken,
+  }) {
+    if (_isSlotLogged(patientId, medicationId, slot)) {
+      throw PrescriptionException('This dose was already recorded.');
+    }
+    // A dose can only be recorded around its own time, not a day early or hours late.
+    final now = _now();
+    if (now.isBefore(slot.subtract(kDoseEarlyWindow)) ||
+        now.isAfter(slot.add(kDoseGracePeriod))) {
+      throw PrescriptionException('This dose is not due right now.');
+    }
+    logDose(
+      patientId: patientId,
+      medicationId: medicationId,
+      taken: taken,
+      scheduledFor: slot,
+    );
+  }
+
+  // Takes back a dose recorded by mistake, as long as it is within kDoseUndoWindow.
+  // A dose that was marked as taken is given back to the doses left.
+  void undoDoseForSlot({
+    required String patientId,
+    required String medicationId,
+    required DateTime slot,
+  }) {
+    final logs = _doseLogs[patientId];
+    final index = logs == null
+        ? -1
+        : logs.indexWhere((l) => l.medicationId == medicationId && l.scheduledFor == slot);
+    if (logs == null || index == -1) {
+      throw PrescriptionException('That dose was not recorded.');
+    }
+
+    final log = logs[index];
+    if (_now().difference(log.at) > kDoseUndoWindow) {
+      throw PrescriptionException('It is too late to undo this dose.');
+    }
+
+    if (log.taken) {
+      final recs = _records[patientId] ?? [];
+      for (final r in recs) {
+        final mIndex = r.medications.indexWhere((m) => m.id == medicationId);
+        if (mIndex != -1) {
+          final current = r.medications[mIndex];
+          r.medications[mIndex] = current.copyWith(
+            remainingDoses: current.remainingDoses + 1,
+          );
+          break;
+        }
+      }
+    }
+    logs.removeAt(index);
+  }
+
+  // Doses already taken or skipped, by medicine id. Reminders are not planned for these.
+  Map<String, Set<DateTime>> loggedSlotsFor(String patientId) {
+    final result = <String, Set<DateTime>>{};
+    for (final log in _doseLogs[patientId] ?? const <DoseLog>[]) {
+      final slot = log.scheduledFor;
+      if (slot == null) continue;
+      result.putIfAbsent(log.medicationId, () => <DateTime>{}).add(slot);
+    }
+    return result;
   }
 }
 

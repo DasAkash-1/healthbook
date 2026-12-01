@@ -1,16 +1,27 @@
 import '../models/app_models.dart';
 import '../models/prescription_models.dart';
+import 'dose_schedule.dart';
 
 // How many days ahead we plan local notifications so we don't schedule infinite timers.
 const int kReminderDaysAhead = 7;
 
-// Default daily reminder hours keyed by how many times per day a medicine is taken.
-const Map<int, List<int>> kDefaultDoseHoursByFrequency = {
-  1: [9],
-  2: [9, 21],
-  3: [9, 14, 21],
-  4: [9, 13, 17, 21],
+// Reminder times are stored as minutes after midnight, so 09:30 is 570.
+const int kMinutesPerDay = 24 * 60;
+
+// Default daily reminder times keyed by how many times per day a medicine is taken.
+const Map<int, List<int>> kDefaultDoseTimesByFrequency = {
+  1: [9 * 60],
+  2: [9 * 60, 21 * 60],
+  3: [9 * 60, 14 * 60, 21 * 60],
+  4: [9 * 60, 13 * 60, 17 * 60, 21 * 60],
 };
+
+// Turns minutes after midnight into text like "09:05".
+String formatMinutesOfDay(int minutes) {
+  final h = (minutes ~/ 60).toString().padLeft(2, '0');
+  final m = (minutes % 60).toString().padLeft(2, '0');
+  return '$h:$m';
+}
 
 // Represents a single scheduled reminder notification at [time].
 class PlannedReminder {
@@ -18,26 +29,41 @@ class PlannedReminder {
   final String title;
   final String body;
 
+  // Only for medicine notifications: which medicines are due, and the dose time they
+  // are due at. Appointment reminders leave these empty.
+  final List<String> medicationIds;
+  final DateTime? doseTime;
+
   const PlannedReminder({
     required this.time,
     required this.title,
     required this.body,
+    this.medicationIds = const [],
+    this.doseTime,
   });
 }
 
-// Returns sorted daily dose hours for [timesPerDay], using custom overrides if valid.
-List<int> _hoursForFrequency(
+String _medicineLabel(Medication med) {
+  return med.dose.trim().isEmpty
+      ? med.name.trim()
+      : '${med.name.trim()} ${med.dose.trim()}';
+}
+
+// Returns sorted daily dose times (minutes after midnight) for [timesPerDay],
+// using custom overrides if valid.
+List<int> _timesForFrequency(
   int timesPerDay, {
-  Map<int, List<int>>? customHoursByFrequency,
+  Map<int, List<int>>? customTimesByFrequency,
 }) {
-  final custom = customHoursByFrequency?[timesPerDay];
+  final custom = customTimesByFrequency?[timesPerDay];
   if (custom != null && custom.length == timesPerDay) {
-    final valid = custom.where((h) => h >= 0 && h <= 23).toSet().toList()..sort();
+    final valid =
+        custom.where((t) => t >= 0 && t < kMinutesPerDay).toSet().toList()..sort();
     if (valid.length == timesPerDay) {
       return valid;
     }
   }
-  return kDefaultDoseHoursByFrequency[timesPerDay] ?? const [9];
+  return kDefaultDoseTimesByFrequency[timesPerDay] ?? const [9 * 60];
 }
 
 // Computes upcoming medicine and approved-appointment reminders starting from [now].
@@ -47,20 +73,25 @@ List<PlannedReminder> planReminders({
   required List<Medication> medications,
   required List<Appointment> appointments,
   required String Function(String doctorId) doctorName,
-  Map<int, List<int>>? customHoursByFrequency,
+  Map<int, List<int>>? customTimesByFrequency,
+  Map<String, Set<DateTime>> loggedSlots = const {},
 }) {
   final endWindow = now.add(const Duration(days: kReminderDaysAhead));
 
   // Group medicine labels ("Metformin 500 mg") by exact scheduled DateTime.
   final Map<DateTime, List<String>> groupedMeds = {};
+  final Map<DateTime, List<String>> groupedIds = {};
 
   for (final med in medications) {
     if (med.remainingDoses <= 0) continue;
 
-    final hours = _hoursForFrequency(
+    final times = _timesForFrequency(
       med.timesPerDay,
-      customHoursByFrequency: customHoursByFrequency,
+      customTimesByFrequency: customTimesByFrequency,
     );
+
+    // Doses already taken or skipped need no reminder.
+    final doneSlots = loggedSlots[med.id] ?? const <DateTime>{};
 
     int dosesPlanned = 0;
     // Loop strictly within [0, kReminderDaysAhead - 1] so slots stay inside endWindow.
@@ -68,18 +99,17 @@ List<PlannedReminder> planReminders({
       if (dosesPlanned >= med.remainingDoses) break;
 
       final day = DateTime(now.year, now.month, now.day + dayOffset);
-      for (final hour in hours) {
+      for (final minutes in times) {
         if (dosesPlanned >= med.remainingDoses) break;
 
-        final slot = DateTime(day.year, day.month, day.day, hour);
+        final slot = DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
+        if (doneSlots.contains(slot)) continue;
         // Skip times already passed or outside the planning window.
         if (!slot.isAfter(now)) continue;
         if (!slot.isBefore(endWindow)) continue;
 
-        final label = med.dose.trim().isEmpty
-            ? med.name.trim()
-            : '${med.name.trim()} ${med.dose.trim()}';
-        groupedMeds.putIfAbsent(slot, () => <String>[]).add(label);
+        groupedMeds.putIfAbsent(slot, () => <String>[]).add(_medicineLabel(med));
+        groupedIds.putIfAbsent(slot, () => <String>[]).add(med.id);
         dosesPlanned++;
       }
     }
@@ -93,6 +123,8 @@ List<PlannedReminder> planReminders({
         time: entry.key,
         title: 'Time for your medicine',
         body: entry.value.join(', '),
+        medicationIds: groupedIds[entry.key] ?? const <String>[],
+        doseTime: entry.key,
       ),
     );
   }
@@ -133,4 +165,67 @@ List<PlannedReminder> planReminders({
   // Keep all reminders in chronological order.
   reminders.sort((a, b) => a.time.compareTo(b.time));
   return reminders;
+}
+
+// Plans a second notification for every dose that is not recorded yet, sent once the
+// dose has been due for [kDoseGracePeriod] (the point where it counts as missed).
+// If the person marks the dose as taken first, the next planning run leaves it out.
+// [prescribedAt] keeps doses that were due before a medicine was prescribed out.
+List<PlannedReminder> planMissedDoseChecks({
+  required DateTime now,
+  required List<Medication> medications,
+  Map<int, List<int>>? customTimesByFrequency,
+  Map<String, Set<DateTime>> loggedSlots = const {},
+  Map<String, DateTime> prescribedAt = const {},
+}) {
+  final endWindow = now.add(const Duration(days: kReminderDaysAhead));
+  final Map<DateTime, List<String>> labelsBySlot = {};
+  final Map<DateTime, List<String>> idsBySlot = {};
+
+  for (final med in medications) {
+    if (med.remainingDoses <= 0) continue;
+
+    final times = _timesForFrequency(
+      med.timesPerDay,
+      customTimesByFrequency: customTimesByFrequency,
+    );
+    final doneSlots = loggedSlots[med.id] ?? const <DateTime>{};
+    final prescribed = prescribedAt[med.id];
+
+    int dosesPlanned = 0;
+    for (int dayOffset = 0; dayOffset < kReminderDaysAhead; dayOffset++) {
+      if (dosesPlanned >= med.remainingDoses) break;
+
+      final day = DateTime(now.year, now.month, now.day + dayOffset);
+      for (final minutes in times) {
+        if (dosesPlanned >= med.remainingDoses) break;
+
+        final slot = DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
+        if (doneSlots.contains(slot)) continue;
+        if (prescribed != null && slot.isBefore(prescribed)) continue;
+        // Only doses whose grace period has not ended yet can still be checked.
+        if (!slot.add(kDoseGracePeriod).isAfter(now)) continue;
+        if (!slot.isBefore(endWindow)) continue;
+
+        labelsBySlot.putIfAbsent(slot, () => <String>[]).add(_medicineLabel(med));
+        idsBySlot.putIfAbsent(slot, () => <String>[]).add(med.id);
+        dosesPlanned++;
+      }
+    }
+  }
+
+  final checks = <PlannedReminder>[
+    for (final entry in labelsBySlot.entries)
+      PlannedReminder(
+        time: entry.key.add(kDoseGracePeriod),
+        title: 'You may have missed a dose',
+        body: '${entry.value.join(', ')} was due at '
+            '${formatMinutesOfDay(entry.key.hour * 60 + entry.key.minute)}. '
+            'Tap Taken if you took it.',
+        medicationIds: idsBySlot[entry.key] ?? const <String>[],
+        doseTime: entry.key,
+      ),
+  ];
+  checks.sort((a, b) => a.time.compareTo(b.time));
+  return checks;
 }

@@ -1,6 +1,9 @@
-// Stores custom daily reminder hours per medication frequency (1 to 4 times/day).
-// Falls back to [kDefaultDoseHoursByFrequency] whenever a user has not customized
-// a frequency or resets back to defaults.
+import '../utils/reminder_planner.dart';
+
+// Stores custom daily reminder times per medication frequency (1 to 4 times/day).
+// Times are minutes after midnight (09:30 is 570). Falls back to
+// [kDefaultDoseTimesByFrequency] whenever a user has not customized a frequency
+// or resets back to defaults.
 class ReminderScheduleException implements Exception {
   final String message;
   ReminderScheduleException(this.message);
@@ -10,64 +13,65 @@ class ReminderScheduleException implements Exception {
 }
 
 class ReminderScheduleStore {
-  // Maps frequency (1..4) -> sorted list of unique hours (0..23).
-  final Map<int, List<int>> _customHours = {};
+  // Maps frequency (1..4) -> sorted list of unique times (minutes after midnight).
+  final Map<int, List<int>> _customTimes = {};
 
-  // Returns the active hours for [timesPerDay] (custom if set, otherwise default).
-  List<int> hoursFor(int timesPerDay) {
+  // Returns the active times for [timesPerDay] (custom if set, otherwise default).
+  List<int> timesFor(int timesPerDay) {
     _validateFrequency(timesPerDay);
-    final custom = _customHours[timesPerDay];
+    final custom = _customTimes[timesPerDay];
     if (custom != null && custom.length == timesPerDay) {
       return List.unmodifiable(custom);
     }
-    return List.unmodifiable(_defaultHoursFor(timesPerDay));
+    return List.unmodifiable(kDefaultDoseTimesByFrequency[timesPerDay]!);
   }
 
   // Returns true if [timesPerDay] has a user-customized schedule.
   bool isCustomized(int timesPerDay) {
     _validateFrequency(timesPerDay);
-    return _customHours.containsKey(timesPerDay);
+    return _customTimes.containsKey(timesPerDay);
   }
 
   // Returns a map of only the customized frequencies for passing into planReminders().
-  Map<int, List<int>> get customHoursMap {
+  Map<int, List<int>> get customTimesMap {
     return {
-      for (final entry in _customHours.entries)
+      for (final entry in _customTimes.entries)
         entry.key: List<int>.from(entry.value),
     };
   }
 
-  // Saves a custom list of hours for [timesPerDay].
-  // Every hour must be 0..23, count must match [timesPerDay], and duplicates are rejected.
-  void setHoursFor(int timesPerDay, List<int> hours) {
+  // Saves a custom list of times for [timesPerDay].
+  // Every time must be 00:00 to 23:59, the count must match [timesPerDay],
+  // and duplicates are rejected.
+  void setTimesFor(int timesPerDay, List<int> times) {
     _validateFrequency(timesPerDay);
-    if (hours.length != timesPerDay) {
+    if (times.length != timesPerDay) {
       throw ReminderScheduleException(
         'Choose exactly $timesPerDay time(s) for a $timesPerDay-times-a-day medicine.',
       );
     }
-    for (final h in hours) {
-      if (h < 0 || h > 23) {
-        throw ReminderScheduleException('Hour must be between 00:00 and 23:00.');
+    for (final t in times) {
+      if (t < 0 || t >= kMinutesPerDay) {
+        throw ReminderScheduleException('Time must be between 00:00 and 23:59.');
       }
     }
-    final uniqueSorted = hours.toSet().toList()..sort();
+    final uniqueSorted = times.toSet().toList()..sort();
     if (uniqueSorted.length != timesPerDay) {
       throw ReminderScheduleException(
-        'Each reminder time for the same day must be at a different hour.',
+        'Each reminder time for the same day must be different.',
       );
     }
-    _customHours[timesPerDay] = uniqueSorted;
+    _customTimes[timesPerDay] = uniqueSorted;
   }
 
-  // Clears custom hours for [timesPerDay] (or all frequencies if null).
+  // Clears custom times for [timesPerDay] (or all frequencies if null).
   void resetToDefault({int? timesPerDay}) {
     if (timesPerDay == null) {
-      _customHours.clear();
+      _customTimes.clear();
       return;
     }
     _validateFrequency(timesPerDay);
-    _customHours.remove(timesPerDay);
+    _customTimes.remove(timesPerDay);
   }
 
   void _validateFrequency(int timesPerDay) {
@@ -75,22 +79,7 @@ class ReminderScheduleStore {
       throw ReminderScheduleException('Times per day must be between 1 and 4.');
     }
   }
-
-  List<int> _defaultHoursFor(int timesPerDay) {
-    switch (timesPerDay) {
-      case 1:
-        return const [9];
-      case 2:
-        return const [9, 21];
-      case 3:
-        return const [9, 14, 21];
-      case 4:
-        return const [9, 13, 17, 21];
-      default:
-        return const [9];
-    }
-  }
 }
 
-// App-wide singleton for custom medicine reminder hours.
+// App-wide singleton for custom medicine reminder times.
 final ReminderScheduleStore reminderScheduleStore = ReminderScheduleStore();

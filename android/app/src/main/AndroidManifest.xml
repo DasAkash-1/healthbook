@@ -3,6 +3,8 @@
          and plan them again after the phone restarts. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Lets reminders ring exactly on time. Android 14 and newer ask the person in Settings. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <application
         android:label="Healthbook"
         android:name="${applicationName}"

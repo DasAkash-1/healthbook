@@ -130,14 +130,18 @@ class PrescriptionVersion {
 }
 
 // Records a single dose event logged by the patient as taken or missed.
+// [scheduledFor] is the dose time it was recorded for (for example 14:00 today), so the
+// same dose cannot be recorded twice. It is null for older logs without a dose time.
 class DoseLog {
   final String medicationId;
   final DateTime at;
   final bool taken;
+  final DateTime? scheduledFor;
 
   const DoseLog({
     required this.medicationId,
     required this.at,
     required this.taken,
+    this.scheduledFor,
   });
 }

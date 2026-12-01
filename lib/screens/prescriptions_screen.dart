@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +9,11 @@ import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
 import '../services/prescription_store.dart';
 import '../services/reminder_schedule_store.dart';
+import '../services/reminder_service.dart';
 import '../utils/app_colors.dart';
+import '../utils/dose_schedule.dart';
 import '../utils/formatters.dart';
+import '../utils/reminder_planner.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/open_file_helper.dart';
 import 'checkup_reports_screen.dart';
@@ -37,6 +42,23 @@ class PrescriptionsScreen extends StatefulWidget {
 class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   String get _viewerId => authService.currentUser?.id ?? '';
 
+  // Refreshes the countdowns and moves doses from "due" to "missed" while the screen is open.
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) _refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
   void _refresh() {
     if (mounted) setState(() {});
   }
@@ -44,11 +66,9 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   void _toast(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  String _fmtHr(int h) => '${h.toString().padLeft(2, '0')}:00';
-
   Future<void> _openReminderDialog() async {
     int freq = 2;
-    List<int> draft = List<int>.from(reminderScheduleStore.hoursFor(freq));
+    List<int> draft = List<int>.from(reminderScheduleStore.timesFor(freq));
 
     await showDialog<void>(
       context: context,
@@ -70,7 +90,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                         selected: freq == f,
                         onSelected: (_) {
                           freq = f;
-                          draft = List<int>.from(reminderScheduleStore.hoursFor(f));
+                          draft = List<int>.from(reminderScheduleStore.timesFor(f));
                           setD(() {});
                         },
                       ),
@@ -84,15 +104,15 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                       onPressed: () async {
                         final picked = await showTimePicker(
                           context: ctx,
-                          initialTime: TimeOfDay(hour: draft[i], minute: 0),
+                          initialTime: TimeOfDay(hour: draft[i] ~/ 60, minute: draft[i] % 60),
                         );
                         if (picked != null) {
-                          draft[i] = picked.hour;
+                          draft[i] = picked.hour * 60 + picked.minute;
                           setD(() {});
                         }
                       },
                       icon: const Icon(CupertinoIcons.alarm, size: 17),
-                      label: Text('Dose ${i + 1}: ${_fmtHr(draft[i])}'),
+                      label: Text('Dose ${i + 1}: ${formatMinutesOfDay(draft[i])}'),
                     ),
                   ),
               ],
@@ -102,7 +122,8 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
             TextButton(
               onPressed: () {
                 reminderScheduleStore.resetToDefault(timesPerDay: freq);
-                draft = List<int>.from(reminderScheduleStore.hoursFor(freq));
+                draft = List<int>.from(reminderScheduleStore.timesFor(freq));
+                reminderService.refreshFor(widget.patientId);
                 setD(() {});
               },
               child: const Text('Reset'),
@@ -112,9 +133,11 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               style: ElevatedButton.styleFrom(backgroundColor: kOrange),
               onPressed: () {
                 try {
-                  reminderScheduleStore.setHoursFor(freq, draft);
+                  reminderScheduleStore.setTimesFor(freq, draft);
                   Navigator.pop(ctx);
                   _refresh();
+                  // Plan the reminders again now, not only when the person leaves this screen.
+                  reminderService.refreshFor(widget.patientId);
                   _toast('Updated ${freq}x/day reminder schedule.');
                 } on ReminderScheduleException catch (e) {
                   _toast(e.message);
@@ -152,13 +175,185 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
     }
   }
 
-  void _logDose(Medication m, bool taken) {
+  String _clockText(DateTime t) => formatMinutesOfDay(t.hour * 60 + t.minute);
+
+  // Asks first, so one wrong tap cannot record a dose. The store also refuses to record
+  // the same dose twice, so even a double tap only counts once.
+  Future<void> _confirmDose(Medication m, DoseSlot slot, {required bool taken}) async {
+    final when = _clockText(slot.time);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(taken ? 'Mark dose as taken?' : 'Skip this dose?'),
+        content: Text(
+          taken
+              ? '${m.name} ${m.dose}, due at $when.\n\nThis uses up one of your ${m.remainingDoses} remaining doses.'
+              : '${m.name} ${m.dose}, due at $when, will be recorded as not taken.',
+          style: const TextStyle(fontSize: 16),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(taken ? 'Yes, I took it' : 'Yes, skip it'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _recordDose(m, slot, taken: taken);
+  }
+
+  void _recordDose(Medication m, DoseSlot slot, {required bool taken}) {
     try {
-      prescriptionStore.logDose(patientId: widget.patientId, medicationId: m.id, taken: taken);
-      _refresh();
+      prescriptionStore.logDoseForSlot(
+        patientId: widget.patientId,
+        medicationId: m.id,
+        slot: slot.time,
+        taken: taken,
+      );
+      // The reminder for this dose is no longer needed.
+      reminderService.refreshFor(widget.patientId);
     } on PrescriptionException catch (e) {
       _toast(e.message);
     }
+    _refresh();
+  }
+
+  void _undoDose(Medication m, DoseSlot slot) {
+    try {
+      prescriptionStore.undoDoseForSlot(
+        patientId: widget.patientId,
+        medicationId: m.id,
+        slot: slot.time,
+      );
+      reminderService.refreshFor(widget.patientId);
+      _toast('Dose record undone.');
+    } on PrescriptionException catch (e) {
+      _toast(e.message);
+    }
+    _refresh();
+  }
+
+  // The patient's part of a medicine card: what is due now, what was taken, what was missed.
+  Widget _dosePanel(PrescribedMedicationEntry e) {
+    final m = e.medication;
+    if (m.remainingDoses <= 0) {
+      return const Text('No doses left.', style: TextStyle(fontSize: 14, color: kTextMuted));
+    }
+
+    final now = DateTime.now();
+    final times = reminderScheduleStore.timesFor(m.timesPerDay);
+    final logs = prescriptionStore
+        .doseLogsFor(widget.patientId)
+        .where((l) => l.medicationId == m.id)
+        .toList();
+    final slots = todaysDoseSlots(
+      now: now,
+      timesOfDay: times,
+      logs: logs,
+      prescribedAt: e.prescribedDate,
+    );
+
+    final open = openDoseSlot(slots);
+    final missed = missedDoseCount(slots);
+    final lastTaken = lastTakenSlot(slots);
+    final canUndo = lastTaken != null &&
+        lastTaken.loggedAt != null &&
+        now.difference(lastTaken.loggedAt!) <= kDoseUndoWindow;
+
+    final Widget status;
+    if (open != null) {
+      status = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Dose due at ${_clockText(open.time)}',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kOrange),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => _confirmDose(m, open, taken: false),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                  child: const Text('Skip'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () => _confirmDose(m, open, taken: true),
+                  style: ElevatedButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 44)),
+                  child: const Text('Taken'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else {
+      final next = nextDoseTime(now: now, timesOfDay: times, slots: slots);
+      final tomorrow = next.day != now.day;
+      status = Text(
+        'Next dose ${tomorrow ? 'tomorrow ' : ''}at ${_clockText(next)} '
+        '(in ${formatTimeUntil(next.difference(now))})',
+        style: const TextStyle(fontSize: 14, color: kTextSub),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (missed > 0)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: kBgDanger,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: kTextDanger, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'You missed $missed dose${missed == 1 ? '' : 's'} today. '
+                    "Don't take extra to make up for it. Ask your doctor if you are unsure.",
+                    style: const TextStyle(fontSize: 13.5, color: kTextDanger, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        status,
+        if (lastTaken != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle, size: 18, color: kTextSuccess),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Taken at ${_clockText(lastTaken.loggedAt ?? lastTaken.time)}',
+                    style: const TextStyle(fontSize: 13.5, color: kTextSuccess, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (canUndo)
+                  TextButton(
+                    onPressed: () => _undoDose(m, lastTaken),
+                    child: const Text('Undo'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _removeMed(Medication m) async {
@@ -352,7 +547,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
 
   Widget _medCard(PrescribedMedicationEntry e) {
     final m = e.medication;
-    final hrs = reminderScheduleStore.hoursFor(m.timesPerDay).map(_fmtHr).join(', ');
+    final hrs = reminderScheduleStore.timesFor(m.timesPerDay).map(formatMinutesOfDay).join(', ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
@@ -408,17 +603,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                         ),
                       ]
                     : [
-                        OutlinedButton(
-                          onPressed: () => _logDose(m, false),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                          child: const Text('Missed'),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: m.remainingDoses > 0 ? () => _logDose(m, true) : null,
-                          style: ElevatedButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 40)),
-                          child: const Text('Taken'),
-                        ),
+                        Expanded(child: _dosePanel(e)),
                       ],
               ),
             ],
