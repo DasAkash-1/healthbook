@@ -258,121 +258,142 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  // UPPER PART: Luminous New Blue Showcase (seamless rounded bottom, zero shadow bleed!)
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        gradient: AppTheme.electricBlueGradient,
-                      ),
-                      child: Stack(
-                        children: [
-                          // Smooth edge-to-edge ambient circles (inside unpadded Stack -> zero square cutoff!)
-                          Positioned(
-                            right: -46,
-                            top: -40,
-                            child: Container(
-                              width: 190,
-                              height: 190,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white.withValues(alpha: 0.12),
-                              ),
+                  // UPPER PART: Luminous New Blue Showcase with Rounded White Sheet rising from "About"
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: AppTheme.electricBlueGradient,
+                    ),
+                    clipBehavior: Clip.hardEdge,
+                    child: Stack(
+                      children: [
+                        // Smooth edge-to-edge ambient circles
+                        Positioned(
+                          right: -46,
+                          top: -40,
+                          child: Container(
+                            width: 190,
+                            height: 190,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.12),
                             ),
                           ),
-                          Positioned(
-                            left: -52,
-                            bottom: -48,
-                            child: Container(
-                              width: 170,
-                              height: 170,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white.withValues(alpha: 0.08),
-                              ),
+                        ),
+                        Positioned(
+                          left: -52,
+                          bottom: -16,
+                          child: Container(
+                            width: 170,
+                            height: 170,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.08),
                             ),
                           ),
+                        ),
 
-                          SafeArea(
-                            bottom: false,
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
-                              child: Column(
-                                children: [
-                                  // Crisp white header with flat dark-frosted circular controls
-                                  Row(
-                                    children: [
-                                      _glassIconButton(
-                                        icon: CupertinoIcons.chevron_back,
-                                        onTap: () => Navigator.pop(context),
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          'Doctor Details',
-                                          textAlign: TextAlign.center,
-                                          style: AppTheme.display(
-                                            fontSize: 18.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
+                        Column(
+                          children: [
+                            SafeArea(
+                              bottom: false,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                                child: Column(
+                                  children: [
+                                    // Crisp white header with flat dark-frosted circular controls
+                                    Row(
+                                      children: [
+                                        _glassIconButton(
+                                          icon: CupertinoIcons.chevron_back,
+                                          onTap: () => Navigator.pop(context),
+                                        ),
+                                        Expanded(
+                                          child: Text(
+                                            'Doctor Details',
+                                            textAlign: TextAlign.center,
+                                            style: AppTheme.display(
+                                              fontSize: 18.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      if (doc.assistantPhone.isNotEmpty) ...[
+                                        if (doc.assistantPhone.isNotEmpty) ...[
+                                          _glassIconButton(
+                                            icon: CupertinoIcons.phone,
+                                            onTap: () => _callAssistant(doc.assistantPhone),
+                                          ),
+                                          const SizedBox(width: 8),
+                                        ],
                                         _glassIconButton(
-                                          icon: CupertinoIcons.phone,
-                                          onTap: () => _callAssistant(doc.assistantPhone),
+                                          icon: CupertinoIcons.ellipsis,
+                                          onTap: _showChamberSheet,
                                         ),
-                                        const SizedBox(width: 8),
                                       ],
-                                      _glassIconButton(
-                                        icon: CupertinoIcons.ellipsis,
-                                        onTap: _showChamberSheet,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 20),
+                                    ),
+                                    const SizedBox(height: 20),
 
-                                  // Split Editorial Doctor Info + Concentric Square Portrait
-                                  _heroDoctorHeader(doc, fee ?? 800, verified),
-                                  const SizedBox(height: 18),
+                                    // Split Editorial Doctor Info + Concentric Square Portrait
+                                    _heroDoctorHeader(doc, fee ?? 800, verified),
+                                    const SizedBox(height: 18),
 
-                                  // 3 Balanced Flat Dark-Frosted Stat Boxes (Experience · Rating · Patients)
-                                  Row(
-                                    children: [
-                                      _glassStatBox(
-                                        icon: CupertinoIcons.briefcase_fill,
-                                        iconColor: Colors.white,
-                                        value: expLabel,
-                                        label: 'Experience',
-                                      ),
-                                      const SizedBox(width: 10),
-                                      _glassStatBox(
-                                        icon: CupertinoIcons.star_fill,
-                                        iconColor: const Color(0xFFFDE047),
-                                        value: reviewLabel,
-                                        label: verified ? 'Rating' : 'Status',
-                                      ),
-                                      const SizedBox(width: 10),
-                                      _glassStatBox(
-                                        icon: CupertinoIcons.person_2_fill,
-                                        iconColor: Colors.white,
-                                        value: patientCount,
-                                        label: 'Patients',
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                    // 3 Balanced Flat Dark-Frosted Stat Boxes (Experience · Rating · Patients)
+                                    Row(
+                                      children: [
+                                        _glassStatBox(
+                                          icon: CupertinoIcons.briefcase_fill,
+                                          iconColor: Colors.white,
+                                          value: expLabel,
+                                          label: 'Experience',
+                                        ),
+                                        const SizedBox(width: 10),
+                                        _glassStatBox(
+                                          icon: CupertinoIcons.star_fill,
+                                          iconColor: const Color(0xFFFDE047),
+                                          value: reviewLabel,
+                                          label: verified ? 'Rating' : 'Status',
+                                        ),
+                                        const SizedBox(width: 10),
+                                        _glassStatBox(
+                                          icon: CupertinoIcons.person_2_fill,
+                                          iconColor: Colors.white,
+                                          value: patientCount,
+                                          label: 'Patients',
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+
+                            // Rounded White Sheet Top Cap rising seamlessly into the blue hero
+                            Container(
+                              height: 30,
+                              width: double.infinity,
+                              decoration: const BoxDecoration(
+                                color: kCard,
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+                              ),
+                              alignment: Alignment.center,
+                              child: Container(
+                                width: 40,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: kBorder,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
 
                   // LOWER PART: Pure Crisp White from "About" downward
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

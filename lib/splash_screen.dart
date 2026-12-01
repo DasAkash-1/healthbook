@@ -1,23 +1,25 @@
-import 'dart:math' as math;
+import 'dart:async';
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'theme/app_theme.dart';
 import 'utils/app_colors.dart';
 
-// app open korle ei splash screen ta age dekhabe, image load hole nextScreen e jabe
+// Modern Healthbook Splash Screen — Brand Logo + Minimalist Animated ECG Pulse Sweep
 class SplashScreen extends StatefulWidget {
   final Widget nextScreen;
-  final Duration minimumDisplayTime;
-  final Duration maximumWaitTime;
   final Future<void> Function(BuildContext context)? loadTask;
+  final Duration minDuration;
+  final Duration maxWait;
 
   const SplashScreen({
     super.key,
     required this.nextScreen,
-    this.minimumDisplayTime = const Duration(milliseconds: 2500),
-    this.maximumWaitTime = const Duration(seconds: 6),
     this.loadTask,
+    this.minDuration = const Duration(milliseconds: 2500),
+    this.maxWait = const Duration(seconds: 6),
   });
 
   @override
@@ -25,173 +27,263 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
+    with TickerProviderStateMixin {
+  late final AnimationController _introCtrl;
+  late final AnimationController _pulseCtrl;
   late final Animation<double> _logoFade;
-  late final Animation<double> _logoScale;
-  late final Animation<double> _titleFade;
-  late final Animation<double> _dotsFade;
+  late final Animation<Offset> _logoSlide;
+  late final Animation<double> _taglineFade;
+
+  bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
-    _ctrl = AnimationController(
+    _introCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 850),
     );
-    _logoFade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.55, curve: Curves.easeOut));
-    _logoScale = Tween(begin: 0.85, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack)),
+    _logoFade = CurvedAnimation(
+      parent: _introCtrl,
+      curve: const Interval(0.0, 0.72, curve: Curves.easeOut),
     );
-    _titleFade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.35, 0.85, curve: Curves.easeOut));
-    _dotsFade = CurvedAnimation(parent: _ctrl, curve: const Interval(0.6, 1.0, curve: Curves.easeOut));
+    _logoSlide = Tween<Offset>(
+      begin: const Offset(0, 0.14),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _introCtrl,
+      curve: const Interval(0.0, 0.78, curve: Curves.easeOutCubic),
+    ));
+    _taglineFade = CurvedAnimation(
+      parent: _introCtrl,
+      curve: const Interval(0.35, 1.0, curve: Curves.easeOut),
+    );
 
-    _ctrl.forward();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _waitAndProceed());
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1550),
+    )..repeat();
+
+    _introCtrl.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runStartup());
   }
 
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+  Future<void> _runStartup() async {
+    final minDelay = Future<void>.delayed(widget.minDuration);
+    final taskFuture = widget.loadTask != null
+        ? widget.loadTask!(context)
+            .timeout(widget.maxWait, onTimeout: () {})
+            .catchError((_) {})
+        : Future<void>.value();
 
-  Future<void> _waitAndProceed() async {
-    if (!mounted) return;
-    final minTime = Future<void>.delayed(widget.minimumDisplayTime);
-    final loading = _runLoadTask().timeout(widget.maximumWaitTime, onTimeout: () {});
-    await Future.wait([minTime, loading]);
-    if (!mounted) return;
+    await Future.wait<void>([minDelay, taskFuture]);
+    if (!mounted || _navigated) return;
+    _navigated = true;
 
     Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 450),
         pageBuilder: (_, _, _) => widget.nextScreen,
-        transitionDuration: const Duration(milliseconds: 500),
-        transitionsBuilder: (_, anim, _, child) => FadeTransition(opacity: anim, child: child),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          child: child,
+        ),
       ),
     );
   }
 
-  Future<void> _runLoadTask() async {
-    try {
-      await widget.loadTask?.call(context);
-    } catch (_) {}
+  @override
+  void dispose() {
+    _introCtrl.dispose();
+    _pulseCtrl.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kCanvas,
-      body: Stack(
-        children: [
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FadeTransition(
-                  opacity: _logoFade,
-                  child: ScaleTransition(
-                    scale: _logoScale,
-                    child: Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: kCard,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: kBorder, width: 1.5),
-                        boxShadow: [
-                          BoxShadow(
-                            color: kPrimaryBlue.withValues(alpha: 0.12),
-                            blurRadius: 28,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: Image.asset('assets/caduceus.png', height: 112),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 26),
-                FadeTransition(
-                  opacity: _titleFade,
-                  child: const Text(
-                    'Healthbook',
-                    style: TextStyle(
-                      fontSize: 38,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.0,
-                      color: kTextDark,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                FadeTransition(
-                  opacity: _titleFade,
-                  child: const Text(
-                    'Smart Care & Appointments',
-                    style: TextStyle(fontSize: 14, color: kTextSub, fontWeight: FontWeight.w500),
-                  ),
-                ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: kCard,
+        body: Container(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(0, -0.12),
+              radius: 0.95,
+              colors: [
+                Color(0xFFEEF3FF),
+                Color(0xFFF8FAFF),
+                kCard,
               ],
             ),
           ),
-          Positioned(
-            bottom: 58,
-            left: 0,
-            right: 0,
-            child: FadeTransition(opacity: _dotsFade, child: const _PulsingDots()),
-          ),
-        ],
-      ),
-    );
-  }
-}
+          child: SafeArea(
+            child: Column(
+              children: [
+                const Spacer(flex: 5),
 
-// niche 5 ta blue dot wave kore pulse kore
-class _PulsingDots extends StatefulWidget {
-  const _PulsingDots();
+                // Centered Healthbook Logo + Subtle Tagline
+                FadeTransition(
+                  opacity: _logoFade,
+                  child: SlideTransition(
+                    position: _logoSlide,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 42),
+                      child: Image.asset(
+                        'assets/logo.png',
+                        height: 50,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Text(
+                          'Healthbook',
+                          style: AppTheme.display(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            color: kIndigoDark,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FadeTransition(
+                  opacity: _taglineFade,
+                  child: const Text(
+                    'Smart care, effortlessly connected',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: kTextSub,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ),
 
-  @override
-  State<_PulsingDots> createState() => _PulsingDotsState();
-}
+                const Spacer(flex: 4),
 
-class _PulsingDotsState extends State<_PulsingDots>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) => Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(5, (i) {
-          final t = (_c.value - i * 0.1) % 1.0;
-          final w = t < 0.6 ? math.sin(math.pi * t / 0.6) : 0.0;
-          return Container(
-            margin: const EdgeInsets.symmetric(horizontal: 5),
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: kPrimaryBlue.withValues(alpha: 0.3 + 0.7 * w),
+                // Minimalist Animated ECG Heartbeat Pulse Sweep (modern & healthcare-native)
+                FadeTransition(
+                  opacity: _taglineFade,
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 148,
+                        height: 36,
+                        child: AnimatedBuilder(
+                          animation: _pulseCtrl,
+                          builder: (_, _) => CustomPaint(
+                            painter: _EcgPulsePainter(progress: _pulseCtrl.value),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'PREPARING YOUR CLINIC',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: kTextMuted.withValues(alpha: 0.85),
+                          letterSpacing: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 36),
+              ],
             ),
-          );
-        }),
+          ),
+        ),
       ),
     );
   }
+}
+
+// Draws a crisp baseline ECG waveform with a luminous animated cornflower-blue pulse sweep
+class _EcgPulsePainter extends CustomPainter {
+  final double progress;
+  const _EcgPulsePainter({required this.progress});
+
+  Path _buildWavePath(Size size) {
+    final w = size.width;
+    final mid = size.height * 0.56;
+    final amp = size.height * 0.42;
+
+    return Path()
+      ..moveTo(0, mid)
+      ..lineTo(w * 0.24, mid)
+      // Gentle P wave
+      ..quadraticBezierTo(w * 0.28, mid - amp * 0.28, w * 0.32, mid)
+      ..lineTo(w * 0.38, mid)
+      // Crisp QRS heartbeat spike
+      ..lineTo(w * 0.42, mid + amp * 0.30)
+      ..lineTo(w * 0.48, mid - amp)
+      ..lineTo(w * 0.54, mid + amp * 0.52)
+      ..lineTo(w * 0.58, mid)
+      ..lineTo(w * 0.64, mid)
+      // Soft T wave
+      ..quadraticBezierTo(w * 0.70, mid - amp * 0.38, w * 0.76, mid)
+      ..lineTo(w, mid);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _buildWavePath(size);
+
+    // Subtle soft-blue resting track
+    final trackPaint = Paint()
+      ..color = kPrimaryBlue.withValues(alpha: 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(path, trackPaint);
+
+    // Animated luminous pulse segment sweeping left -> right
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final PathMetric metric = metrics.first;
+    final total = metric.length;
+
+    const tailFraction = 0.42;
+    final head = (progress * (1.0 + tailFraction)).clamp(0.0, 1.0 + tailFraction);
+    final startLen = ((head - tailFraction) * total).clamp(0.0, total);
+    final endLen = (head * total).clamp(0.0, total);
+
+    if (endLen > startLen) {
+      final activeSegment = metric.extractPath(startLen, endLen);
+      final activePaint = Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0x1A6B96FF), kPrimaryBlue],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(activeSegment, activePaint);
+
+      // Soft glowing leading bead while inside the track
+      if (head <= 1.0) {
+        final tangent = metric.getTangentForOffset(endLen);
+        if (tangent != null) {
+          canvas.drawCircle(
+            tangent.position,
+            5.2,
+            Paint()..color = kPrimaryBlue.withValues(alpha: 0.22),
+          );
+          canvas.drawCircle(
+            tangent.position,
+            2.6,
+            Paint()..color = kPrimaryBlue,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _EcgPulsePainter old) => old.progress != progress;
 }
