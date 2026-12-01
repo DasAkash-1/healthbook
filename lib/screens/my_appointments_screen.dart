@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
@@ -106,7 +107,9 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
     final past = all.where((a) => !a.isUpcomingAt(now)).toList();
     final canPop = Navigator.canPop(context);
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: kCard,
       body: SafeArea(
         child: Column(
@@ -189,6 +192,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -198,9 +202,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: AppTheme.electricBlueGradient,
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
@@ -210,7 +212,29 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           ),
         ],
       ),
-      child: Column(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: AppTheme.electricBlueGradient,
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -34,
+                top: -38,
+                child: Container(
+                  width: 144,
+                  height: 144,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -305,6 +329,11 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
             ),
           ],
         ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -368,12 +397,29 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
   }
 
   Widget _statusPill(AppointmentStatus s, {bool onDark = false}) {
-    final (label, bg, fg) = switch (s) {
-      AppointmentStatus.pending => (
-          'Pending',
-          onDark ? Colors.white.withValues(alpha: 0.22) : kOrangeSoft,
-          onDark ? Colors.white : kOrange,
+    if (onDark) {
+      final label = switch (s) {
+        AppointmentStatus.pending => 'Pending',
+        AppointmentStatus.approved => 'Confirmed',
+        AppointmentStatus.rejected => 'Rejected',
+        AppointmentStatus.cancelled => 'Cancelled',
+      };
+      return GlassSurface.dark(
+        borderRadius: 16,
+        blur: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
+      );
+    }
+    final (label, bg, fg) = switch (s) {
+      AppointmentStatus.pending => ('Pending', kOrangeSoft, kOrange),
       AppointmentStatus.approved => ('Approved', kBgSuccess, kTextSuccess),
       AppointmentStatus.rejected => ('Rejected', kBgDanger, kTextDanger),
       AppointmentStatus.cancelled => ('Cancelled', kCard, kTextMuted),

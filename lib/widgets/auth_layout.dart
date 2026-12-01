@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_models.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import 'app_ui.dart';
 
@@ -49,7 +51,9 @@ class AuthShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: kAuthBackground,
       body: SafeArea(
         child: ListView(
@@ -119,6 +123,7 @@ class AuthShell extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -146,12 +151,11 @@ class AuthGreeting extends StatelessWidget {
         Text(
           title,
           textAlign: align,
-          style: const TextStyle(
-            color: kIndigoDark,
-            fontSize: 24,
-            height: 1.2,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
+          style: AppTheme.display(
+            color: kTextDark,
+            fontSize: 25,
+            height: 1.18,
+            fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 6),
@@ -180,12 +184,11 @@ class AuthHeading extends StatelessWidget {
     return Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        color: kIndigoDark,
-        fontSize: 24,
-        height: 1.25,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.4,
+      style: AppTheme.display(
+        color: kTextDark,
+        fontSize: 25,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
       ),
     );
   }
@@ -343,16 +346,8 @@ class AuthRoleTabs extends StatelessWidget {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: active ? kIndigoDark : Colors.transparent,
+            color: active ? kInkBlack : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              if (active)
-                BoxShadow(
-                  color: kIndigoDark.withValues(alpha: 0.16),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-            ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

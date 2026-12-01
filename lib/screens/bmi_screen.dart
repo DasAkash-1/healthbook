@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/medical_history.dart';
 import '../services/auth_service.dart';
@@ -146,7 +147,9 @@ class _BmiScreenState extends State<BmiScreen> {
   Widget build(BuildContext context) {
     final bmi = _result;
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: kWarmCanvas,
       body: SafeArea(
         child: ListView(
@@ -340,7 +343,7 @@ class _BmiScreenState extends State<BmiScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: kOrange,
+                  gradient: AppTheme.orangeGradient,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Row(
@@ -364,6 +367,7 @@ class _BmiScreenState extends State<BmiScreen> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

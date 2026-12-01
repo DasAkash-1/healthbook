@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
@@ -153,7 +154,9 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
       _ => _ProfileTab(doctorId: doctorId),
     };
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       extendBody: true,
       backgroundColor: kCard,
       body: body,
@@ -167,6 +170,7 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
           (icon: CupertinoIcons.person_2, activeIcon: CupertinoIcons.person_2_fill, label: 'Patients'),
           (icon: CupertinoIcons.person, activeIcon: CupertinoIcons.person_fill, label: 'Profile'),
         ],
+      ),
       ),
     );
   }

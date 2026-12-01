@@ -290,12 +290,12 @@ class IntroComponent extends StatelessWidget {
           child: Text(
             '$title\n$highlight',
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: AppTheme.display(
               color: kTextDark,
-              fontSize: 27,
-              fontWeight: FontWeight.w800,
-              height: 1.2,
-              letterSpacing: -0.4,
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              height: 1.18,
+              letterSpacing: -0.6,
             ),
           ),
         ),

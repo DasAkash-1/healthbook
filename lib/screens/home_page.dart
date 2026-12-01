@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/app_models.dart';
@@ -650,11 +651,7 @@ class _HomePageState extends State<HomePage> {
     final isLight = tone == _BentoTone.light;
     final Gradient? grad = switch (tone) {
       _BentoTone.blue => AppTheme.electricBlueGradient,
-      _BentoTone.orange => const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFF7B39), kOrange],
-        ),
+      _BentoTone.orange => AppTheme.orangeGradient,
       _ => null,
     };
     final Color? solidBg = switch (tone) {
@@ -830,12 +827,6 @@ class _HomePageState extends State<HomePage> {
               child: GlassSurface.dark(
                 borderRadius: 18,
                 blur: 18,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xAD0A1120), Color(0x8A0A1120)],
-                ),
-                borderColor: const Color(0x3DFFFFFF),
                 padding: const EdgeInsets.fromLTRB(11, 9, 9, 9),
                 child: Row(
                   children: [
@@ -925,7 +916,7 @@ class _HomePageState extends State<HomePage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               decoration: BoxDecoration(
-                color: kOrange,
+                gradient: AppTheme.orangeGradient,
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Row(
@@ -1330,7 +1321,9 @@ class _HomePageState extends State<HomePage> {
       _ => _profileTab(),
     };
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       extendBody: true,
       backgroundColor: kCard,
       body: body,
@@ -1349,6 +1342,7 @@ class _HomePageState extends State<HomePage> {
           (icon: CupertinoIcons.calendar, activeIcon: CupertinoIcons.calendar, label: 'Visits'),
           (icon: CupertinoIcons.person, activeIcon: CupertinoIcons.person_fill, label: 'Profile'),
         ],
+      ),
       ),
     );
   }

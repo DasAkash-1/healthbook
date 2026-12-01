@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_models.dart';
 import '../models/medical_history.dart';
@@ -9,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
 import '../services/clinical_sync_service.dart';
 import '../services/medical_history_store.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/photo_picker_helper.dart';
 import '../widgets/app_ui.dart';
@@ -59,7 +61,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _saving = false;
 
   bool get _isDoctor => widget.user.role == UserRole.doctor;
-  Color get _accent => _isDoctor ? kIndigoDark : kPrimaryBlue;
+  Color get _accent => kPrimaryBlue;
   String get _email => widget.user.email.isNotEmpty ? widget.user.email : widget.user.id;
 
   static const _bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
@@ -407,7 +409,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: kCanvas,
       body: SafeArea(
         child: Column(
@@ -421,16 +425,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     icon: CupertinoIcons.chevron_back,
                     onTap: () => Navigator.pop(context, false),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Edit Profile',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: kTextDark,
-                        letterSpacing: -0.3,
-                      ),
+                      style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
                     ),
                   ),
                   IosCircleButton(
@@ -770,6 +769,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/payment_models.dart';
 import '../services/payment_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
@@ -47,7 +49,9 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             .where((r) => r.status == PaymentStatus.paid)
             .fold<double>(0.0, (s, r) => s + r.totalAmount);
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
       backgroundColor: kWarmCanvas,
       body: SafeArea(
         child: Column(
@@ -64,7 +68,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                     child: Text(
                       widget.isDoctor ? 'Earnings & Payouts' : 'Payment Receipts',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800, color: kTextDark),
+                      style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
                     ),
                   ),
                   const SizedBox(width: 42),
@@ -74,30 +78,48 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
 
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: kOrange,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.isDoctor ? 'Total Settled Earnings' : 'Total Healthcare Spend',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatBdt(total),
-                      style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
-                    ),
-                    Text(
-                      '${list.length} transaction${list.length == 1 ? '' : 's'}',
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5),
-                    ),
-                  ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(gradient: AppTheme.orangeGradient),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -28,
+                        top: -32,
+                        child: Container(
+                          width: 130,
+                          height: 130,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.14),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.isDoctor ? 'Total Settled Earnings' : 'Total Healthcare Spend',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.88), fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              formatBdt(total),
+                              style: AppTheme.display(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              '${list.length} transaction${list.length == 1 ? '' : 's'}',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -115,6 +137,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                               accentColor: kOrange,
                             )
                           : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                               itemCount: list.length,
                               separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -148,7 +171,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                                 children: [
                                                   Text(
                                                     widget.isDoctor ? r.patientName : r.doctorName,
-                                                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                                                    style: AppTheme.display(fontWeight: FontWeight.w700, fontSize: 15.5),
                                                   ),
                                                   Text(
                                                     '${r.method.label} • ${r.accountMasked}',
@@ -179,11 +202,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                                             const SizedBox(width: 8),
                                             Text(
                                               formatBdt(widget.isDoctor ? r.consultationFee : r.totalAmount),
-                                              style: const TextStyle(
-                                                color: kTextDark,
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 15.5,
-                                              ),
+                                              style: AppTheme.display(color: kTextDark, fontWeight: FontWeight.w700, fontSize: 16),
                                             ),
                                           ],
                                         ),
@@ -204,6 +223,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

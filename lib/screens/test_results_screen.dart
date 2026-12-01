@@ -7,6 +7,7 @@ import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
 import '../services/clinical_sync_service.dart';
 import '../services/prescription_store.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
@@ -113,7 +114,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
                       padding: const EdgeInsets.all(18),
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: kOrange,
+                        gradient: AppTheme.orangeGradient,
                         borderRadius: BorderRadius.circular(22),
                       ),
                       child: Row(
@@ -127,7 +128,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   '$uploadedCount of ${tests.length} Uploaded',
-                                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                                  style: AppTheme.display(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
@@ -155,7 +156,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(test.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                    child: Text(test.name, style: AppTheme.display(fontWeight: FontWeight.w700, fontSize: 16)),
                   ),
                   StatusPill(
                     label: test.status,

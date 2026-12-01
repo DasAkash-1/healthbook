@@ -9,6 +9,7 @@ import '../models/app_models.dart';
 import '../models/payment_models.dart';
 import '../services/auth_service.dart';
 import '../services/payment_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../utils/validators.dart';
@@ -158,9 +159,9 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Booking, OTP & Refund Policy',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark),
+              style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             const Text(
@@ -212,7 +213,9 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
   Widget build(BuildContext context) {
     final title = ['Booking Ticket', 'Payment', 'Verify Payment', 'Finish'][_step];
 
-    return PopScope(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _handleBack();
@@ -232,12 +235,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                       child: Text(
                         title,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w800,
-                          color: kTextDark,
-                          letterSpacing: -0.3,
-                        ),
+                        style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
                       ),
                     ),
                     IosCircleButton(icon: CupertinoIcons.ellipsis, onTap: _showPolicySheet),
@@ -267,6 +265,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -288,7 +287,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                   children: [
                     Text(
                       widget.patientName.isEmpty ? 'Patient' : widget.patientName,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kTextDark),
+                      style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 3),
                     const Text(
