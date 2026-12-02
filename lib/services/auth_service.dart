@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_models.dart';
@@ -84,6 +85,9 @@ class EmailNotVerifiedException extends AuthException {
 
 abstract class AuthService {
   AppUser? get currentUser;
+
+  // app bondho kore abar open korle saved session restore kore
+  Future<AppUser?> restoreSession();
 
   Future<void> register({
     required String email,
@@ -211,6 +215,9 @@ class FakeAuthService implements AuthService {
 
   @override
   AppUser? get currentUser => _current;
+
+  @override
+  Future<AppUser?> restoreSession() async => _current;
 
   @override
   Future<void> register({
@@ -548,6 +555,29 @@ class FirebaseAuthService implements AuthService {
     await _auth.signOut();
   }
 
+  ////
+  // persistent session restore (app close kore abar open korle auto login rakhe)
+  //
+  @override
+  Future<AppUser?> restoreSession() async {
+    if (Firebase.apps.isEmpty) return null;
+    try {
+      final fbUser = _auth.currentUser ??
+          await _auth
+              .authStateChanges()
+              .first
+              .timeout(const Duration(seconds: 2), onTimeout: () => null);
+      if (fbUser == null) return null;
+      return await _hydrateSignedInUser(fbUser.uid, fbUser.email ?? '');
+    } on AuthException {
+      return null;
+    } catch (e) {
+      debugPrint('session restore hoyni: $e');
+      return null;
+    }
+  }
+  //
+
   @override
   Future<AppUser> login({
     required String email,
@@ -563,19 +593,25 @@ class FirebaseAuthService implements AuthService {
     } on fb.FirebaseAuthException catch (e) {
       throw AuthException(_message(e));
     }
+    return _hydrateSignedInUser(cred.user!.uid, key);
+  }
 
-    final uid = cred.user!.uid;
+  ////
+  // login ar auto-restore duita tei shared profile + doctors + appointments + clinical sync
+  //
+  Future<AppUser> _hydrateSignedInUser(String uid, String fallbackEmail) async {
     final snap = await _db.collection('users').doc(uid).get();
     final data = snap.data();
     if (data == null) {
       await _auth.signOut();
       throw AuthException('Account profile not found. Please register again.');
     }
+    final email = (data['email'] as String? ?? fallbackEmail).trim().toLowerCase();
     if (data['emailVerified'] == false) {
       await _auth.signOut();
       throw EmailNotVerifiedException(
         uid: uid,
-        email: key,
+        email: email,
         name: data['name'] as String? ?? '',
       );
     }
@@ -583,7 +619,7 @@ class FirebaseAuthService implements AuthService {
     final role = data['role'] == 'doctor' ? UserRole.doctor : UserRole.patient;
     final user = AppUser(
       id: uid,
-      email: key,
+      email: email,
       name: data['name'] as String? ?? '',
       role: role,
       phone: data['phone'] as String? ?? '',
@@ -595,27 +631,19 @@ class FirebaseAuthService implements AuthService {
       homeLng: (data['homeLng'] as num?)?.toDouble(),
     );
 
-    // Set current user first so ClinicalSyncService knows who is signed in
+    // age current user set kore nichi jate ClinicalSyncService user k chinte pare
     _current = user;
     locationStore.syncFromUser(user);
     clinicalSyncService.initHooks();
     clinicStore.clearLiveAppointments();
     clinicalSyncService.clearLiveCache();
 
-    try {
-      await clinicStore.loadDoctors();
-    } catch (e) {
-      debugPrint('doctor load hoyni: $e');
-    }
-
-    try {
-      await clinicStore.loadAppointmentsForUser(
-        uid,
-        isDoctor: role == UserRole.doctor,
-      );
-    } catch (e) {
-      debugPrint('appointments load hoyni: $e');
-    }
+    await Future.wait([
+      clinicStore.loadDoctors().catchError((e) => debugPrint('doctor load hoyni: $e')),
+      clinicStore
+          .loadAppointmentsForUser(uid, isDoctor: role == UserRole.doctor)
+          .catchError((e) => debugPrint('appointments load hoyni: $e')),
+    ]);
 
     try {
       if (role == UserRole.patient) {
@@ -637,13 +665,14 @@ class FirebaseAuthService implements AuthService {
 
     return user;
   }
+  //
 
   @override
   void logout() {
     clinicStore.clearLiveAppointments();
     clinicalSyncService.clearLiveCache();
     locationStore.reset();
-    _auth.signOut();
+    if (Firebase.apps.isNotEmpty) _auth.signOut();
     _current = null;
   }
 

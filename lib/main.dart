@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'firebase_options.dart';
+import 'models/app_models.dart';
+import 'screens/doctor_home_page.dart';
+import 'screens/home_page.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
-import 'services/auth_service.dart' show kUseDemoMode;
+import 'services/auth_service.dart';
 import 'splash_screen.dart';
 import 'theme/app_theme.dart';
 import 'utils/app_colors.dart';
@@ -23,8 +26,10 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
-// splash cholte cholte onboarding er 3 ta visual image + doctor/payment assets cache kore rakhe
-Future<void> _preloadIntroAssets(BuildContext context) async {
+////
+// app startup: asset preload + saved Firebase login session ek sathe restore kore
+//
+Future<void> _startupLoad(BuildContext context) async {
   const paths = [
     'assets/img_onboard1.png',
     'assets/img_onboard2.png',
@@ -36,8 +41,17 @@ Future<void> _preloadIntroAssets(BuildContext context) async {
   ];
   await Future.wait([
     for (final p in paths) precacheImage(AssetImage(p), context, onError: (_, _) {}),
+    authService.restoreSession(),
   ]);
 }
+
+// login thakle direct HomePage / DoctorHomePage, na thakle IntroScreen e pathay
+Widget _initialScreen() {
+  final user = authService.currentUser;
+  if (user == null) return const IntroScreen();
+  return user.role == UserRole.doctor ? const DoctorHomePage() : const HomePage();
+}
+//
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -47,7 +61,11 @@ class MyApp extends StatelessWidget {
         title: 'Healthbook',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
-        home: const SplashScreen(nextScreen: IntroScreen(), loadTask: _preloadIntroAssets),
+        home: const SplashScreen(
+          nextScreen: IntroScreen(),
+          nextScreenBuilder: _initialScreen,
+          loadTask: _startupLoad,
+        ),
       );
 }
 

@@ -10,6 +10,8 @@ import 'utils/app_colors.dart';
 // Modern Healthbook Splash Screen — Brand Logo + Minimalist Animated ECG Pulse Sweep
 class SplashScreen extends StatefulWidget {
   final Widget nextScreen;
+  // loadTask shesh howar por dynamic screen (HomePage / DoctorHomePage / IntroScreen) pick korar jonno
+  final Widget Function()? nextScreenBuilder;
   final Future<void> Function(BuildContext context)? loadTask;
   final Duration minDuration;
   final Duration maxWait;
@@ -17,6 +19,7 @@ class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
     required this.nextScreen,
+    this.nextScreenBuilder,
     this.loadTask,
     this.minDuration = const Duration(milliseconds: 2500),
     this.maxWait = const Duration(seconds: 6),
@@ -81,10 +84,11 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted || _navigated) return;
     _navigated = true;
 
+    final target = widget.nextScreenBuilder?.call() ?? widget.nextScreen;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (_, _, _) => widget.nextScreen,
+        pageBuilder: (_, _, _) => target,
         transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
           child: child,
