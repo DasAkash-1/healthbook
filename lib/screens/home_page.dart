@@ -32,14 +32,15 @@ import 'test_results_screen.dart';
 
 // Unified Patient Shell: Home (Electric Blue/Black/White), Health (Orange/White), Visits, Profile
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final int initialTab;
+  const HomePage({super.key, this.initialTab = 0});
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   @override
   void initState() {
@@ -188,27 +189,27 @@ class _HomePageState extends State<HomePage> {
               onAction: () => setState(() => _tab = 1),
             ),
             const SizedBox(height: 12),
-            // Reference UI er 88/10/2 system: 1 dominant Cobalt Blue card + 3 clean mist cards with pastel badges
+            // 4 tinted cards matching each category color + frosted glass arrows
             Row(
               children: [
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: two(doctors.length),
                     unit: 'Verified',
                     title: 'Doctors',
                     sub: 'Book a specialist',
-                    tone: _BentoTone.blue,
+                    palette: BentoPalette.cobalt,
                     onTap: () => _open(const DoctorDirectoryScreen()),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: two(meds.length),
                     unit: 'Active',
                     title: 'Medicines',
                     sub: 'Prescriptions & doses',
-                    tone: _BentoTone.lavender,
+                    palette: BentoPalette.lavender,
                     onTap: () => _open(PrescriptionsScreen(patientId: pid)),
                   ),
                 ),
@@ -218,23 +219,23 @@ class _HomePageState extends State<HomePage> {
             Row(
               children: [
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: '$uploaded/${tests.length}',
                     unit: 'Reports',
                     title: 'Lab Tests',
                     sub: 'Diagnostic results',
-                    tone: _BentoTone.sky,
+                    palette: BentoPalette.sky,
                     onTap: () => _open(TestResultsScreen(patientId: pid)),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: bmi != null ? bmi.value.toStringAsFixed(1) : '--',
                     unit: bmi != null ? bmi.categoryLabel : 'BMI',
                     title: 'Body Vitals',
                     sub: 'Measure health score',
-                    tone: _BentoTone.peach,
+                    palette: BentoPalette.peach,
                     onTap: () => _open(const BmiScreen()),
                   ),
                 ),
@@ -409,39 +410,22 @@ class _HomePageState extends State<HomePage> {
                   ),
                   const SizedBox(height: 18),
 
-                  // Two Contrasting Pill Buttons: Solid White + Frosted Glass Blur
+                  // Duto frosted translucent glass button (primary luminous blue glass + secondary smoked glass)
                   Row(
                     children: [
                       Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => setState(() => _tab = 2),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: kPrimaryBlue,
-                            elevation: 0,
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                          ),
-                          child: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Appointment Details',
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
+                        child: GlassPillButton(
+                          label: 'Appointment Details',
+                          tintColor: kPrimaryBlue,
+                          primary: true,
+                          onTap: () => setState(() => _tab = 2),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _glassCardButton(
+                        child: GlassPillButton(
                           label: 'View Profile',
+                          primary: false,
                           onTap: () => doc != null
                               ? _open(DoctorDetailScreen(doctor: doc))
                               : _open(const DoctorDirectoryScreen()),
@@ -518,35 +502,18 @@ class _HomePageState extends State<HomePage> {
                   Row(
                     children: [
                       Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => _open(const DoctorDirectoryScreen()),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: kPrimaryBlue,
-                            elevation: 0,
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                          ),
-                          child: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Find a Specialist',
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
+                        child: GlassPillButton(
+                          label: 'Find a Specialist',
+                          tintColor: kPrimaryBlue,
+                          primary: true,
+                          onTap: () => _open(const DoctorDirectoryScreen()),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _glassCardButton(
+                        child: GlassPillButton(
                           label: 'My Visits',
+                          primary: false,
                           onTap: () => setState(() => _tab = 2),
                         ),
                       ),
@@ -604,144 +571,6 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _glassCardButton({
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GlassSurface.dark(
-      borderRadius: 24,
-      blur: 18,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          onTap: onTap,
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bentoTile({
-    required String value,
-    required String unit,
-    required String title,
-    required String sub,
-    required _BentoTone tone,
-    required VoidCallback onTap,
-  }) {
-    final isFeatured = tone == _BentoTone.blue;
-    final isLight = !isFeatured;
-    final Color arrowBg = switch (tone) {
-      _BentoTone.blue => Colors.white,
-      _BentoTone.lavender => kLavender,
-      _BentoTone.sky => kSky,
-      _BentoTone.peach => kPeach,
-      _BentoTone.mint => kMint,
-    };
-    const Color arrowFg = kInkBlack;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isFeatured ? null : kCanvas,
-            gradient: isFeatured ? AppTheme.electricBlueGradient : null,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              if (isFeatured)
-                BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.18),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          value,
-                          style: AppTheme.display(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                            color: isLight ? kTextDark : Colors.white,
-                          ),
-                        ),
-                        Text(
-                          unit,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: isLight ? kTextMuted : Colors.white.withValues(alpha: 0.82),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(color: arrowBg, shape: BoxShape.circle),
-                    child: Icon(CupertinoIcons.arrow_up_right, size: 16, color: arrowFg),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                style: AppTheme.display(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: isLight ? kTextDark : Colors.white,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: isLight ? kTextSub : Colors.white.withValues(alpha: 0.84),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -839,15 +668,11 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: const BoxDecoration(
-                        color: kPrimaryBlue,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(CupertinoIcons.arrow_up_right,
-                          size: 14, color: Colors.white),
+                    const GlassArrowBadge(
+                      tintColor: kPrimaryBlue,
+                      onDark: true,
+                      size: 30,
+                      iconSize: 14,
                     ),
                   ],
                 ),
@@ -902,12 +727,13 @@ class _HomePageState extends State<HomePage> {
               ),
               child: Row(
                 children: [
-                  const PastelIconCircle(
-                    icon: CupertinoIcons.heart_fill,
-                    bg: kMint,
-                    iconColor: kInkBlack,
-                    size: 40,
-                    iconSize: 19,
+                  GlassSurface.tinted(
+                    tintColor: kMint,
+                    onDark: true,
+                    borderRadius: 20,
+                    blur: 14,
+                    padding: const EdgeInsets.all(10),
+                    child: const Icon(CupertinoIcons.heart_fill, color: kMint, size: 19),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1306,13 +1132,19 @@ class _HomePageState extends State<HomePage> {
     final body = switch (_tab) {
       0 => _homeTab(),
       1 => _recordsTab(),
-      2 => const MyAppointmentsScreen(),
+      2 => const MyAppointmentsScreen(isTab: true),
       _ => _profileTab(),
     };
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
+    // Health/Visits/Profile tab e back chaple app close na hoye Home tab e firbe
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _tab != 0) setState(() => _tab = 0);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Scaffold(
       extendBody: true,
       backgroundColor: kCard,
       body: body,
@@ -1333,6 +1165,7 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
       ),
+    ),
     );
   }
 }
@@ -1403,4 +1236,3 @@ class _EmergencyCard extends StatelessWidget {
   }
 }
 
-enum _BentoTone { blue, lavender, sky, peach, mint }

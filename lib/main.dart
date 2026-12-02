@@ -122,8 +122,9 @@ class _IntroScreenState extends State<IntroScreen> {
     }
   }
 
+  // IntroScreen stack e na rekhe direct LoginScreen e replace kore
   void _openLogin() {
-    Navigator.push(
+    Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );

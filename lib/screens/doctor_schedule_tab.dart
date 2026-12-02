@@ -524,30 +524,23 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                           Row(
                             children: [
                               Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: _openFullDay,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: kInkBlack,
-                                    foregroundColor: Colors.white,
-                                    minimumSize: const Size(0, 42),
-                                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                                  ),
-                                  icon: const Icon(CupertinoIcons.plus_circle, size: 16),
-                                  label: const Text('Open Full Day'),
+                                child: GlassPillButton(
+                                  label: 'Open Full Day',
+                                  icon: CupertinoIcons.plus_circle,
+                                  tintColor: kPrimaryBlue,
+                                  primary: true,
+                                  height: 42,
+                                  onTap: _openFullDay,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: ElevatedButton.icon(
-                                  onPressed: _closeFreeSlots,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: kInkBlack,
-                                    minimumSize: const Size(0, 42),
-                                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                                  ),
-                                  icon: const Icon(CupertinoIcons.minus_circle, size: 16),
-                                  label: const Text('Close Free'),
+                                child: GlassPillButton(
+                                  label: 'Close Free',
+                                  icon: CupertinoIcons.minus_circle,
+                                  primary: false,
+                                  height: 42,
+                                  onTap: _closeFreeSlots,
                                 ),
                               ),
                             ],

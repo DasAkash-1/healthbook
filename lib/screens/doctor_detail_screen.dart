@@ -13,7 +13,7 @@ import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/chamber_map.dart';
-import 'my_appointments_screen.dart';
+import 'home_page.dart';
 import 'payment_checkout_screen.dart';
 
 // Two-Tone Doctor Profile & Booking Screen:
@@ -189,7 +189,12 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
       if (result.goHome) {
         Navigator.popUntil(context, (route) => route.isFirst);
       } else {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAppointmentsScreen()));
+        // booking shesh hole direct Visits tab e niye jay (bottom nav thakbe, stale booking page thakbe na)
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const HomePage(initialTab: 2)),
+          (_) => false,
+        );
       }
     } on BookingException catch (e) {
       await paymentService.refundForAppointment(tempRef, reason: e.message);

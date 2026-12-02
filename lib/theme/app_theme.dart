@@ -27,6 +27,31 @@ class AppTheme {
     colors: [Color(0xFFFF7B39), kOrange],
   );
 
+  // Tonal pastel card gradients (Quick Access, Practice Overview ar detail banner e same continuity)
+  static const LinearGradient lavenderCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [kLavenderCardStart, kLavenderCardEnd],
+  );
+
+  static const LinearGradient skyCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [kSkyCardStart, kSkyCardEnd],
+  );
+
+  static const LinearGradient peachCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [kPeachCardStart, kPeachCardEnd],
+  );
+
+  static const LinearGradient mintCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [kMintCardStart, kMintCardEnd],
+  );
+
   // Doctor Cockpit executive hero gradient (calm obsidian-indigo contrast vs Patient sky blue)
   static const LinearGradient doctorHeroGradient = LinearGradient(
     begin: Alignment.topLeft,

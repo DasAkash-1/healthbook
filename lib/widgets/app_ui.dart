@@ -82,6 +82,36 @@ class GlassSurface extends StatelessWidget {
     this.elevated = false,
   });
 
+  // Card er color er sathe match kora translucent frosted-glass preset (onDark: blue/black card, !onDark: pastel card)
+  factory GlassSurface.tinted({
+    Key? key,
+    required Widget child,
+    required Color tintColor,
+    bool onDark = true,
+    double borderRadius = 22,
+    double blur = 14,
+    EdgeInsetsGeometry? padding,
+    bool elevated = false,
+  }) =>
+      GlassSurface(
+        key: key,
+        borderRadius: borderRadius,
+        blur: blur,
+        padding: padding,
+        elevated: elevated,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: onDark
+              ? [Colors.white.withValues(alpha: 0.25), tintColor.withValues(alpha: 0.16)]
+              : [Colors.white.withValues(alpha: 0.50), tintColor.withValues(alpha: 0.22)],
+        ),
+        borderColor: onDark
+            ? Colors.white.withValues(alpha: 0.42)
+            : Colors.white.withValues(alpha: 0.78),
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     final glass = ClipRRect(
@@ -1039,4 +1069,249 @@ class PastelIconCircle extends StatelessWidget {
         decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
         child: Icon(icon, size: iconSize, color: iconColor),
       );
+}
+
+// Card er color match kora blurred transparent pill button (solid white button er poriborte)
+class GlassPillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final Color tintColor;
+  final bool primary;
+  final IconData? icon;
+  final double height;
+
+  const GlassPillButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.tintColor = kPrimaryBlue,
+    this.primary = true,
+    this.icon,
+    this.height = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, color: Colors.white, size: 15),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // primary = luminous card-matched glass, secondary = deeper smoked glass
+    return primary
+        ? GlassSurface.tinted(
+            tintColor: tintColor,
+            onDark: true,
+            borderRadius: 24,
+            blur: 16,
+            child: content,
+          )
+        : GlassSurface.dark(
+            borderRadius: 24,
+            blur: 14,
+            child: content,
+          );
+  }
+}
+
+// Card er color er sathe match kora blurred translucent arrow circle
+class GlassArrowBadge extends StatelessWidget {
+  final Color tintColor;
+  final bool onDark;
+  final double size;
+  final double iconSize;
+  final IconData icon;
+
+  const GlassArrowBadge({
+    super.key,
+    required this.tintColor,
+    this.onDark = true,
+    this.size = 38,
+    this.iconSize = 16,
+    this.icon = CupertinoIcons.arrow_up_right,
+  });
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: GlassSurface.tinted(
+          tintColor: tintColor,
+          onDark: onDark,
+          borderRadius: size / 2,
+          blur: 14,
+          child: Center(
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: onDark ? Colors.white : kInkBlack,
+            ),
+          ),
+        ),
+      );
+}
+
+// Patient Quick Access ar Doctor Practice Overview duitar jonno unified tinted glass bento card
+enum BentoPalette { cobalt, lavender, sky, peach, mint }
+
+class TintedBentoCard extends StatelessWidget {
+  final String value;
+  final String unit;
+  final String title;
+  final String sub;
+  final BentoPalette palette;
+  final VoidCallback onTap;
+
+  const TintedBentoCard({
+    super.key,
+    required this.value,
+    required this.unit,
+    required this.title,
+    required this.sub,
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = palette == BentoPalette.cobalt;
+    final (grad, tint, subInk, borderCol) = switch (palette) {
+      BentoPalette.cobalt => (AppTheme.electricBlueGradient, kPrimaryBlue, Colors.white.withValues(alpha: 0.84), Colors.transparent),
+      BentoPalette.lavender => (AppTheme.lavenderCardGradient, kLavenderAccent, kLavenderInk, kLavender),
+      BentoPalette.sky => (AppTheme.skyCardGradient, kSky, kSkyInk, kSky),
+      BentoPalette.peach => (AppTheme.peachCardGradient, kPeach, kPeachInk, kPeach),
+      BentoPalette.mint => (AppTheme.mintCardGradient, kMint, kMintInk, kMint),
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: (isDark ? kPrimaryBlue : tint).withValues(alpha: isDark ? 0.20 : 0.22),
+            blurRadius: isDark ? 16 : 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(24),
+            onTap: onTap,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: grad,
+                borderRadius: BorderRadius.circular(24),
+                border: isDark ? null : Border.all(color: borderCol.withValues(alpha: 0.55), width: 1),
+              ),
+              child: Stack(
+                children: [
+                  // top-right specular orb jate glass arrow er backdrop blur ta real light refract kore
+                  Positioned(
+                    right: -18,
+                    top: -20,
+                    child: Container(
+                      width: 82,
+                      height: 82,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.38),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    value,
+                                    style: AppTheme.display(
+                                      fontSize: 25,
+                                      fontWeight: FontWeight.w700,
+                                      color: isDark ? Colors.white : kTextDark,
+                                    ),
+                                  ),
+                                  Text(
+                                    unit,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: subInk,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            GlassArrowBadge(tintColor: tint, onDark: isDark, size: 38, iconSize: 16),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          title,
+                          style: AppTheme.display(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : kTextDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: subInk),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

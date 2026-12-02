@@ -82,7 +82,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 borderRadius: BorderRadius.circular(24),
                 child: Container(
                   width: double.infinity,
-                  decoration: const BoxDecoration(gradient: AppTheme.orangeGradient),
+                  decoration: const BoxDecoration(gradient: AppTheme.electricBlueGradient),
                   child: Stack(
                     children: [
                       Positioned(
@@ -126,7 +126,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
 
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator(color: kOrange))
+                  ? const Center(child: CircularProgressIndicator(color: kPrimaryBlue))
                   : RefreshIndicator(
                       onRefresh: _sync,
                       child: list.isEmpty

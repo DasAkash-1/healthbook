@@ -343,18 +343,25 @@ class _BmiScreenState extends State<BmiScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  gradient: AppTheme.orangeGradient,
-                  borderRadius: BorderRadius.circular(18),
+                  gradient: AppTheme.peachCardGradient,
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: kPeach.withValues(alpha: 0.6)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(CupertinoIcons.info_circle_fill, color: Colors.white, size: 22),
+                    const GlassArrowBadge(
+                      tintColor: kPeach,
+                      onDark: false,
+                      size: 38,
+                      iconSize: 18,
+                      icon: CupertinoIcons.info_circle_fill,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         _tipFor(bmi.category),
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: kTextDark,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           height: 1.35,

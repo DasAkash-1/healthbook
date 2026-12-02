@@ -65,7 +65,12 @@ class _LoginScreenState extends State<LoginScreen> {
       _rememberedEmail = _remember ? email : null;
       if (!mounted) return;
       final next = user.role == UserRole.doctor ? const DoctorHomePage() : const HomePage();
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => next));
+      // login hole purano sob auth/intro screen clear kore HomePage k root banay
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => next),
+        (_) => false,
+      );
     } on EmailNotVerifiedException catch (e) {
       if (!mounted) return;
       setState(() => _loading = false);

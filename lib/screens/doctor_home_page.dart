@@ -154,9 +154,15 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
       _ => _ProfileTab(doctorId: doctorId),
     };
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
+    // Schedule/Patients/Profile tab e back chaple Home tab e firbe
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _tab != 0) setState(() => _tab = 0);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Scaffold(
       extendBody: true,
       backgroundColor: kCard,
       body: body,
@@ -172,6 +178,7 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
         ],
       ),
       ),
+    ),
     );
   }
 }
@@ -359,29 +366,27 @@ class _DashboardTabState extends State<_DashboardTab> {
             ),
             const SizedBox(height: 16),
 
-            // Appointment hero ar featured quick access box duitai exact same Cobalt Blue
+            // Featured card Cobalt Blue (Appointment hero er sathe same), onno cards nijeder pastel color + frosted glass arrow
             Row(
               children: [
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: two(summary.visitsToday),
                     unit: 'Today',
                     title: 'Visits Today',
                     sub: 'Scheduled sessions',
-                    featured: !highlightRequests,
-                    badgeBg: kSky,
+                    palette: !highlightRequests ? BentoPalette.cobalt : BentoPalette.sky,
                     onTap: () => widget.onSwitchTab(1),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: two(summary.pendingRequests),
                     unit: 'Pending',
                     title: 'Requests',
                     sub: highlightRequests ? 'Needs approval' : 'All reviewed',
-                    featured: highlightRequests,
-                    badgeBg: kPeach,
+                    palette: highlightRequests ? BentoPalette.cobalt : BentoPalette.peach,
                     onTap: () => widget.onOpenNotifications(initialFilter: 1),
                   ),
                 ),
@@ -391,25 +396,23 @@ class _DashboardTabState extends State<_DashboardTab> {
             Row(
               children: [
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: two(patientTotal),
                     unit: 'Active',
                     title: 'My Patients',
                     sub: 'Full patient roster',
-                    featured: false,
-                    badgeBg: kMint,
+                    palette: BentoPalette.mint,
                     onTap: () => widget.onSwitchTab(2),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _bentoTile(
+                  child: TintedBentoCard(
                     value: two(openToday),
                     unit: 'Slots',
                     title: 'Open Today',
                     sub: 'Bookable hours',
-                    featured: false,
-                    badgeBg: kLavender,
+                    palette: BentoPalette.lavender,
                     onTap: () => widget.onSwitchTab(1),
                   ),
                 ),
@@ -570,11 +573,11 @@ class _DashboardTabState extends State<_DashboardTab> {
                             ),
                     ),
                     const SizedBox(width: 8),
-                    const GlassSurface.dark(
-                      borderRadius: 20,
-                      blur: 16,
-                      padding: EdgeInsets.all(10),
-                      child: Icon(CupertinoIcons.arrow_up_right, color: Colors.white, size: 17),
+                    const GlassArrowBadge(
+                      tintColor: kPrimaryBlue,
+                      onDark: true,
+                      size: 40,
+                      iconSize: 17,
                     ),
                   ],
                 ),
@@ -582,100 +585,6 @@ class _DashboardTabState extends State<_DashboardTab> {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bentoTile({
-    required String value,
-    required String unit,
-    required String title,
-    required String sub,
-    required bool featured,
-    required Color badgeBg,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            // featured box Cobalt Blue (Appointment card er sathe same), baki gula soft mist surface
-            color: featured ? null : kCanvas,
-            gradient: featured ? AppTheme.electricBlueGradient : null,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              if (featured)
-                BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.18),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          value,
-                          style: AppTheme.display(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                            color: featured ? Colors.white : kTextDark,
-                          ),
-                        ),
-                        Text(
-                          unit,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: featured ? Colors.white.withValues(alpha: 0.8) : kTextMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  PastelIconCircle(
-                    icon: CupertinoIcons.arrow_up_right,
-                    bg: featured ? Colors.white : badgeBg,
-                    iconColor: kInkBlack,
-                    size: 38,
-                    iconSize: 16,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text(
-                title,
-                style: AppTheme.display(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: featured ? Colors.white : kTextDark,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                sub,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: featured ? Colors.white.withValues(alpha: 0.82) : kTextSub,
-                ),
-              ),
-            ],
           ),
         ),
       ),

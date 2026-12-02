@@ -16,7 +16,9 @@ import 'payment_history_screen.dart';
 
 // Unified Patient Appointments screen (matches Home, Health & Profile headers)
 class MyAppointmentsScreen extends StatefulWidget {
-  const MyAppointmentsScreen({super.key});
+  // bottom nav tab e thakle back button dekhabe na
+  final bool isTab;
+  const MyAppointmentsScreen({super.key, this.isTab = false});
 
   @override
   State<MyAppointmentsScreen> createState() => _MyAppointmentsScreenState();
@@ -105,7 +107,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
     final now = DateTime.now();
     final upcoming = all.where((a) => a.isUpcomingAt(now)).toList();
     final past = all.where((a) => !a.isUpcomingAt(now)).toList();
-    final canPop = Navigator.canPop(context);
+    final showBack = !widget.isTab && Navigator.canPop(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -119,7 +121,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
               child: Row(
                 children: [
-                  if (canPop) ...[
+                  if (showBack) ...[
                     IosCircleButton(
                       icon: CupertinoIcons.chevron_back,
                       onTap: () => Navigator.pop(context),
@@ -265,9 +267,11 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          GlassSurface.dark(
+          GlassSurface.tinted(
+            tintColor: kPrimaryBlue,
+            onDark: true,
             borderRadius: 18,
-            blur: 18,
+            blur: 16,
             padding: const EdgeInsets.all(11),
             child: Row(
               children: [
@@ -313,19 +317,13 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
           ],
           if (canCancel) ...[
             const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => _cancel(a),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: kInkBlack,
-                  minimumSize: const Size(0, 42),
-                ),
-                child: Text(a.status == AppointmentStatus.approved
-                    ? 'Cancel Appointment'
-                    : 'Cancel Request'),
-              ),
+            GlassPillButton(
+              label: a.status == AppointmentStatus.approved
+                  ? 'Cancel Appointment'
+                  : 'Cancel Request',
+              primary: false,
+              height: 42,
+              onTap: () => _cancel(a),
             ),
           ],
         ],

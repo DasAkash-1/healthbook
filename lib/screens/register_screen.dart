@@ -325,31 +325,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
       'Shared privately with authorized doctors for safer prescriptions.',
     ][_step];
 
-    return AuthShell(
-      onBack: _step > 0 ? _back : _goToLogin,
-      footer: _step == 0
-          ? Center(
-              child: TextButton(
-                onPressed: _goToLogin,
-                child: const Text('Already have an account? Log in'),
-              ),
-            )
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _progress(),
-          const SizedBox(height: 18),
-          AuthGreeting(title: title, subtitle: sub),
-          const SizedBox(height: 20),
-          if (_step == 0) _accountStep(),
-          if (_step == 1) _profileStep(),
-          if (_step == 2) _medicalStep(),
-          if (_step == 0) ...[
-            const SizedBox(height: 22),
-            const AuthSocialRow(dividerLabel: 'Or sign up with'),
+    // phone er back button e o step back korbe (form data harabe na)
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          if (_step > 0) {
+            _back();
+          } else {
+            _goToLogin();
+          }
+        }
+      },
+      child: AuthShell(
+        onBack: _step > 0 ? _back : _goToLogin,
+        footer: _step == 0
+            ? Center(
+                child: TextButton(
+                  onPressed: _goToLogin,
+                  child: const Text('Already have an account? Log in'),
+                ),
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _progress(),
+            const SizedBox(height: 18),
+            AuthGreeting(title: title, subtitle: sub),
+            const SizedBox(height: 20),
+            if (_step == 0) _accountStep(),
+            if (_step == 1) _profileStep(),
+            if (_step == 2) _medicalStep(),
+            if (_step == 0) ...[
+              const SizedBox(height: 22),
+              const AuthSocialRow(dividerLabel: 'Or sign up with'),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

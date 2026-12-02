@@ -114,8 +114,9 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
                       padding: const EdgeInsets.all(18),
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        gradient: AppTheme.orangeGradient,
-                        borderRadius: BorderRadius.circular(22),
+                        gradient: AppTheme.skyCardGradient,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: kSky.withValues(alpha: 0.55)),
                       ),
                       child: Row(
                         children: [
@@ -123,17 +124,23 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Diagnostic Summary',
-                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
+                                const Text('Diagnostic Summary',
+                                    style: TextStyle(color: kSkyInk, fontSize: 12.5, fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 4),
                                 Text(
                                   '$uploadedCount of ${tests.length} Uploaded',
-                                  style: AppTheme.display(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700),
+                                  style: AppTheme.display(color: kTextDark, fontSize: 23, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
                           ),
-                          const Icon(CupertinoIcons.lab_flask_solid, color: Colors.white, size: 32),
+                          const GlassArrowBadge(
+                            tintColor: kSky,
+                            onDark: false,
+                            size: 46,
+                            iconSize: 22,
+                            icon: CupertinoIcons.lab_flask_solid,
+                          ),
                         ],
                       ),
                     ),
