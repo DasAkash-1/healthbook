@@ -27,11 +27,33 @@ class AppTheme {
     colors: [Color(0xFFFF7B39), kOrange],
   );
 
+  // Doctor Cockpit executive hero gradient (calm obsidian-indigo contrast vs Patient sky blue)
+  static const LinearGradient doctorHeroGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [kDoctorHeroStart, kDoctorHeroEnd],
+  );
+
+  // Clinical Teal gradient (lab results, clinical records & verified care accents)
+  static const LinearGradient tealGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF14B8A6), kTeal],
+  );
+
   static const LinearGradient softBlueBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     stops: [0.0, 0.30, 1.0],
     colors: [Color(0xFFEEF3FF), kCard, kCard],
+  );
+
+  // Doctor screens er jonno crisp clinical slate backdrop (low glare, executive look)
+  static const LinearGradient doctorBackdrop = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: [0.0, 0.28, 1.0],
+    colors: [kDoctorCanvas, Color(0xFFF9FAFC), kCard],
   );
 
   static bool get _isFlutterTest =>

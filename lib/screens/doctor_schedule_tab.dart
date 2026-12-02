@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/prescription_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
@@ -247,7 +248,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
             const SizedBox(height: 16),
             Row(
               children: [
-                ProfileAvatar(name: name, radius: 24),
+                ProfileAvatar(name: name, photoPath: clinicalSyncService.patientPhotoFor(appt.patientId, fallback: appt.patientPhotoPath), radius: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -284,7 +285,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
             if (hasAccess) ...[
               const SizedBox(height: 16),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: kInkBlack),
+                style: ElevatedButton.styleFrom(backgroundColor: kTeal),
                 onPressed: () {
                   Navigator.pop(ctx);
                   Navigator.push(
@@ -397,7 +398,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
     final selectedHour = hours[safeIdx];
 
     return Container(
-      color: kCard,
+      color: kDoctorCanvas,
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
@@ -429,9 +430,9 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: [
                   BoxShadow(
-                    color: kPrimaryBlue.withValues(alpha: 0.14),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
+                    color: kDoctorHeroStart.withValues(alpha: 0.22),
+                    blurRadius: 18,
+                    offset: const Offset(0, 7),
                   ),
                 ],
               ),
@@ -439,7 +440,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                 borderRadius: BorderRadius.circular(26),
                 child: Container(
                   decoration: const BoxDecoration(
-                    gradient: AppTheme.electricBlueGradient,
+                    gradient: AppTheme.doctorHeroGradient,
                   ),
                 child: Stack(
                   children: [
@@ -526,7 +527,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                                 child: ElevatedButton.icon(
                                   onPressed: _openFullDay,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: kInkBlack,
+                                    backgroundColor: kPrimaryBlue,
                                     foregroundColor: Colors.white,
                                     minimumSize: const Size(0, 42),
                                     textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),

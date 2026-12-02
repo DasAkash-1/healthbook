@@ -172,6 +172,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
       final appt = clinicStore.requestAppointment(
         patientId: user.id,
         patientName: user.name,
+        patientPhotoPath: user.profilePhotoPath ?? '',
         doctorId: widget.doctor.id,
         start: slot,
         visitType: _visitType,

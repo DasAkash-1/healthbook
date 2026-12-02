@@ -182,6 +182,7 @@ class Appointment {
   final String id;
   final String patientId;
   final String patientName;
+  final String patientPhotoPath;
   final String doctorId;
   final DateTime start;
   final String visitType;
@@ -200,6 +201,7 @@ class Appointment {
     required this.id,
     required this.patientId,
     this.patientName = '',
+    this.patientPhotoPath = '',
     required this.doctorId,
     required this.start,
     this.visitType = '',

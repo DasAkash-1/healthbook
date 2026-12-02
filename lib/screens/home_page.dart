@@ -54,7 +54,7 @@ class _HomePageState extends State<HomePage> {
     await Future.wait([
       clinicStore.loadDoctors(),
       clinicStore.loadAppointmentsForUser(u.id, isDoctor: false),
-      clinicalSyncService.loadForPatient(u.id, patientName: u.name),
+      clinicalSyncService.loadForPatient(u.id, patientName: u.name, patientPhotoPath: u.profilePhotoPath),
       paymentService.loadPaymentsForUser(userId: u.id, isDoctor: false),
     ]);
     reminderService.refreshFor(u.id);
@@ -222,7 +222,7 @@ class _HomePageState extends State<HomePage> {
                     unit: 'Reports',
                     title: 'Lab Tests',
                     sub: 'Diagnostic results',
-                    tone: _BentoTone.light,
+                    tone: _BentoTone.teal,
                     onTap: () => _open(TestResultsScreen(patientId: pid)),
                   ),
                 ),
@@ -648,7 +648,7 @@ class _HomePageState extends State<HomePage> {
     required _BentoTone tone,
     required VoidCallback onTap,
   }) {
-    final isLight = tone == _BentoTone.light;
+    final isLight = tone == _BentoTone.light || tone == _BentoTone.teal;
     final Gradient? grad = switch (tone) {
       _BentoTone.blue => AppTheme.electricBlueGradient,
       _BentoTone.orange => AppTheme.orangeGradient,
@@ -656,6 +656,7 @@ class _HomePageState extends State<HomePage> {
     };
     final Color? solidBg = switch (tone) {
       _BentoTone.black => kInkBlack,
+      _BentoTone.teal => kTealSoft,
       _BentoTone.light => kCanvas,
       _ => null,
     };
@@ -663,18 +664,20 @@ class _HomePageState extends State<HomePage> {
       _BentoTone.blue => kPrimaryBlue.withValues(alpha: 0.13),
       _BentoTone.orange => kOrange.withValues(alpha: 0.15),
       _BentoTone.black => kInkBlack.withValues(alpha: 0.16),
-      _BentoTone.light => Colors.transparent,
+      _ => Colors.transparent,
     };
     final Color arrowBg = switch (tone) {
       _BentoTone.blue => Colors.white,
       _BentoTone.orange => Colors.white,
       _BentoTone.black => Colors.white.withValues(alpha: 0.15),
+      _BentoTone.teal => kCard,
       _BentoTone.light => kPrimaryBlueSoft,
     };
     final Color arrowFg = switch (tone) {
       _BentoTone.blue => kInkBlack,
       _BentoTone.orange => kOrange,
       _BentoTone.black => Colors.white,
+      _BentoTone.teal => kTeal,
       _BentoTone.light => kPrimaryBlue,
     };
 
@@ -689,7 +692,7 @@ class _HomePageState extends State<HomePage> {
             color: solidBg,
             gradient: grad,
             borderRadius: BorderRadius.circular(24),
-            border: isLight ? Border.all(color: kBorder.withValues(alpha: 0.75)) : null,
+            border: isLight ? Border.all(color: (tone == _BentoTone.teal ? kTeal : kBorder).withValues(alpha: tone == _BentoTone.teal ? 0.22 : 0.75)) : null,
             boxShadow: [
               if (!isLight)
                 BoxShadow(
@@ -956,27 +959,33 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   _recRow(CupertinoIcons.capsule_fill, 'Prescriptions',
                       meds == 0 ? 'No active medicines yet' : '$meds active medicine(s)',
-                      () => _open(PrescriptionsScreen(patientId: pid))),
+                      () => _open(PrescriptionsScreen(patientId: pid)),
+                      iconColor: kOrange),
                   const Divider(height: 1, indent: 56, color: kBorder),
                   _recRow(CupertinoIcons.lab_flask_solid, 'Test Results',
                       tests.isEmpty ? 'No tests recommended yet' : '${tests.length} diagnostic test(s)',
-                      () => _open(TestResultsScreen(patientId: pid))),
+                      () => _open(TestResultsScreen(patientId: pid)),
+                      iconColor: kTeal),
                   const Divider(height: 1, indent: 56, color: kBorder),
                   _recRow(CupertinoIcons.doc_plaintext, 'Checkup Reports',
                       reports == 0 ? 'No checkup reports yet' : '$reports doctor report(s)',
-                      () => _open(CheckupReportsScreen(patientId: pid))),
+                      () => _open(CheckupReportsScreen(patientId: pid)),
+                      iconColor: kTeal),
                   const Divider(height: 1, indent: 56, color: kBorder),
                   _recRow(CupertinoIcons.heart_fill, 'BMI & Body Vitals',
                       bmi != null ? '${bmi.value.toStringAsFixed(1)} • ${bmi.categoryLabel}' : 'Measure adult BMI score',
-                      () => _open(const BmiScreen())),
+                      () => _open(const BmiScreen()),
+                      iconColor: kOrange),
                   const Divider(height: 1, indent: 56, color: kBorder),
                   _recRow(CupertinoIcons.shield_lefthalf_fill, 'Medical History',
                       history == null ? 'Add allergies & conditions' : 'Updated ${formatDay(history.updatedAt)}',
-                      () => _open(MedicalHistoryScreen(patientId: pid))),
+                      () => _open(MedicalHistoryScreen(patientId: pid)),
+                      iconColor: kTextDanger),
                   const Divider(height: 1, indent: 56, color: kBorder),
                   _recRow(CupertinoIcons.creditcard_fill, 'Payment Receipts',
                       'Consultation invoices & refunds',
-                      () => _open(PaymentHistoryScreen(userId: pid, isDoctor: false))),
+                      () => _open(PaymentHistoryScreen(userId: pid, isDoctor: false)),
+                      iconColor: kPrimaryBlue),
                 ],
               ),
             ),
@@ -987,10 +996,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _recRow(IconData icon, String title, String sub, VoidCallback onTap) {
+  Widget _recRow(IconData icon, String title, String sub, VoidCallback onTap, {Color iconColor = kOrange}) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      leading: Icon(icon, color: kOrange, size: 22),
+      leading: Icon(icon, color: iconColor, size: 22),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: kTextDark)),
       subtitle: Text(sub, style: const TextStyle(fontSize: 12.5, color: kTextSub)),
       trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: kTextMuted),
@@ -1414,4 +1423,4 @@ class _EmergencyCard extends StatelessWidget {
   }
 }
 
-enum _BentoTone { blue, black, light, orange }
+enum _BentoTone { blue, black, teal, light, orange }

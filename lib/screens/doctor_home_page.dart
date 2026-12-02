@@ -258,14 +258,7 @@ class _DashboardTabState extends State<_DashboardTab> {
     final highlightRequests = summary.pendingRequests > 0;
 
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0.0, 0.28, 1.0],
-          colors: [Color(0xFFEEF3FF), kCard, kCard],
-        ),
-      ),
+      decoration: const BoxDecoration(gradient: AppTheme.doctorBackdrop),
       child: SafeArea(
         child: RefreshIndicator(
           color: kPrimaryBlue,
@@ -375,6 +368,9 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'Visits Today',
                     sub: 'Scheduled sessions',
                     featured: !highlightRequests,
+                    accent: kPrimaryBlue,
+                    accentSoft: kPrimaryBlueSoft,
+                    featuredGradient: AppTheme.electricBlueGradient,
                     onTap: () => widget.onSwitchTab(1),
                   ),
                 ),
@@ -386,6 +382,9 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'Requests',
                     sub: highlightRequests ? 'Needs approval' : 'All reviewed',
                     featured: highlightRequests,
+                    accent: kOrange,
+                    accentSoft: kOrangeSoft,
+                    featuredGradient: AppTheme.orangeGradient,
                     onTap: () => widget.onOpenNotifications(initialFilter: 1),
                   ),
                 ),
@@ -401,6 +400,8 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'My Patients',
                     sub: 'Full patient roster',
                     featured: false,
+                    accent: kTeal,
+                    accentSoft: kTealSoft,
                     onTap: () => widget.onSwitchTab(2),
                   ),
                 ),
@@ -412,6 +413,8 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'Open Today',
                     sub: 'Bookable hours',
                     featured: false,
+                    accent: kIndigo,
+                    accentSoft: kIndigoSoft,
                     onTap: () => widget.onSwitchTab(1),
                   ),
                 ),
@@ -470,9 +473,9 @@ class _DashboardTabState extends State<_DashboardTab> {
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: kPrimaryBlue.withValues(alpha: 0.14),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: kDoctorHeroStart.withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
@@ -486,7 +489,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                 : widget.onOpenNotifications(initialFilter: 2),
             child: Container(
               decoration: const BoxDecoration(
-                gradient: AppTheme.electricBlueGradient,
+                gradient: AppTheme.doctorHeroGradient,
               ),
               child: Stack(
                 children: [
@@ -512,6 +515,10 @@ class _DashboardTabState extends State<_DashboardTab> {
                         decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                         child: ProfileAvatar(
                           name: next.patientName.isEmpty ? 'Patient' : next.patientName,
+                          photoPath: clinicalSyncService.patientPhotoFor(
+                            next.patientId,
+                            fallback: next.patientPhotoPath,
+                          ),
                           radius: 24,
                         ),
                       )
@@ -592,6 +599,9 @@ class _DashboardTabState extends State<_DashboardTab> {
     required String title,
     required String sub,
     required bool featured,
+    Color accent = kPrimaryBlue,
+    Color accentSoft = kPrimaryBlueSoft,
+    LinearGradient featuredGradient = AppTheme.electricBlueGradient,
     required VoidCallback onTap,
   }) {
     return Material(
@@ -602,13 +612,14 @@ class _DashboardTabState extends State<_DashboardTab> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: featured ? null : kCanvas,
-            gradient: featured ? AppTheme.electricBlueGradient : null,
+            color: featured ? null : kCard,
+            gradient: featured ? featuredGradient : null,
             borderRadius: BorderRadius.circular(24),
+            border: featured ? null : Border.all(color: kBorder.withValues(alpha: 0.85)),
             boxShadow: [
               if (featured)
                 BoxShadow(
-                  color: kPrimaryBlue.withValues(alpha: 0.13),
+                  color: accent.withValues(alpha: 0.18),
                   blurRadius: 14,
                   offset: const Offset(0, 5),
                 ),
@@ -647,13 +658,13 @@ class _DashboardTabState extends State<_DashboardTab> {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: featured ? Colors.white : kPrimaryBlueSoft,
+                      color: featured ? Colors.white : accentSoft,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       CupertinoIcons.arrow_up_right,
                       size: 16,
-                      color: featured ? kInkBlack : kPrimaryBlue,
+                      color: accent,
                     ),
                   ),
                 ],
@@ -725,7 +736,11 @@ class _DashboardTabState extends State<_DashboardTab> {
         children: [
           Row(
             children: [
-              ProfileAvatar(name: name, radius: 21),
+              ProfileAvatar(
+                name: name,
+                photoPath: clinicalSyncService.patientPhotoFor(a.patientId, fallback: a.patientPhotoPath),
+                radius: 21,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -743,8 +758,8 @@ class _DashboardTabState extends State<_DashboardTab> {
                   label: a.isPaid
                       ? '${formatBdt(a.consultationFee)} • Paid'
                       : (a.isRefunded ? 'Refunded' : formatBdt(a.consultationFee)),
-                  bg: a.isPaid ? kPrimaryBlue : (a.isRefunded ? kOrangeSoft : kCard),
-                  fg: a.isPaid ? Colors.white : (a.isRefunded ? kOrange : kTextDark),
+                  bg: a.isPaid ? kTealSoft : (a.isRefunded ? kOrangeSoft : kCard),
+                  fg: a.isPaid ? kTealText : (a.isRefunded ? kOrangeText : kTextDark),
                 ),
             ],
           ),
@@ -801,6 +816,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                     ).then((_) {
                       if (mounted) setState(() {});
                     }),
+                    style: TextButton.styleFrom(foregroundColor: kTealText),
                     child: const Text('Open Records'),
                   ),
               ],
@@ -977,7 +993,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         : user.profilePhotoPath;
 
     return Container(
-      color: kCanvas,
+      color: kDoctorCanvas,
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
@@ -1063,7 +1079,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(
-                      color: verified ? kInkBlack : kOrangeSoft,
+                      color: verified ? kDoctorHeroEnd : kOrangeSoft,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -1072,7 +1088,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                         Icon(
                           verified ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.clock,
                           size: 14,
-                          color: verified ? Colors.white : kOrange,
+                          color: verified ? kTealOnDark : kOrange,
                         ),
                         const SizedBox(width: 6),
                         Text(

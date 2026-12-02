@@ -1,21 +1,34 @@
 import 'package:flutter/material.dart';
 
-// Unified Healthbook Palette — Modern Cornflower-Royal Blue · Jet Black · Crisp White · Clinical Orange
+// Unified Healthbook Palette — Electric Blue · Obsidian Black · Crisp White · Clinical Teal · Warm Orange
 
-// Primary Modern Medical Blue (inspired by color.jpeg & color2.jpeg — vivid yet easy on the eyes)
+// Primary Modern Medical Blue (Brand CTA, Navigation, Verified Badges)
 const Color kPrimaryBlue = Color(0xFF4B7DFB);
 const Color kPrimaryBlueSoft = Color(0xFFEEF3FF);
 const Color kInkBlack = Color(0xFF0D1117);
 
-// Auth & Secondary Accent (harmonized with Primary Blue)
+// Executive Indigo-Obsidian (Auth & Doctor Cockpit Hero / Analytics)
 const Color kIndigoDark = Color(0xFF162033);
 const Color kIndigoMid = Color(0xFF283A5E);
 const Color kIndigoAccent = Color(0xFF4B7DFB);
-const Color kIndigoSoft = Color(0xFFEEF3FF);
+const Color kIndigoSoft = Color(0xFFEEF0FF);
+const Color kIndigo = Color(0xFF4F46E5);
+const Color kIndigoText = Color(0xFF3730A3);
+const Color kDoctorHeroStart = Color(0xFF0F172A);
+const Color kDoctorHeroEnd = Color(0xFF1E2D52);
+const Color kDoctorCanvas = Color(0xFFF2F4F8);
 
-// Clinical Orange (Health Records, BMI & Payment Checkout)
+// Clinical Teal (Vitals, Lab Tests, Shared Clinical Records & Approved Care)
+const Color kTeal = Color(0xFF0D9488);
+const Color kTealSoft = Color(0xFFE6F7F5);
+const Color kTealText = Color(0xFF0F766E);
+const Color kTealOnDark = Color(0xFF2DD4BF);
+
+// Clinical Orange (Pending Requests, Reminders, BMI & Doctor Map Pins)
 const Color kOrange = Color(0xFFF26522);
 const Color kOrangeSoft = Color(0xFFFFF1E9);
+const Color kOrangeText = Color(0xFFC2410C);
+const Color kOrangeOnDark = Color(0xFFFB923C);
 
 // Surfaces & Neutrals
 const Color kCanvas = Color(0xFFF4F6FC);

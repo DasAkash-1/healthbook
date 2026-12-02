@@ -18,11 +18,37 @@ class ClinicalSyncService {
   static const _col = 'patient_records';
   bool _ready = false;
   final Map<String, String> _names = {};
+  final Map<String, String> _photos = {}; // patientId -> profile photo URI/path
 
   bool get _canSync => !kUseDemoMode && Firebase.apps.isNotEmpty;
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
   String? patientNameFor(String patientId) => _names[patientId];
+
+  // patient er saved photo khuje dey, na thakle appointment er fallback photo use kore
+  String? patientPhotoFor(String patientId, {String? fallback}) {
+    final cached = _photos[patientId]?.trim();
+    if (cached != null && cached.isNotEmpty) return cached;
+    final fb = fallback?.trim();
+    return (fb != null && fb.isNotEmpty) ? fb : null;
+  }
+
+  // memory cache e patient er name/photo rakhe (demo mode + immediate UI update er jonno)
+  void cachePatientMeta(String pid, {String? name, String? photoPath}) {
+    if (pid.isEmpty) return;
+    if (name?.trim().isNotEmpty == true) _names[pid] = name!.trim();
+    if (photoPath?.trim().isNotEmpty == true) _photos[pid] = photoPath!.trim();
+  }
+
+  // patient profile photo ba name update korle patient_records e sync kore
+  Future<void> syncPatientMeta(String pid, {String? name, String? photoPath}) async {
+    cachePatientMeta(pid, name: name, photoPath: photoPath);
+    if (!_canSync || pid.isEmpty) return;
+    await _merge(pid, {
+      if (name?.trim().isNotEmpty == true) 'patientName': name!.trim(),
+      if (photoPath?.trim().isNotEmpty == true) 'patientPhotoPath': photoPath!.trim(),
+    });
+  }
 
   // store gula te change holei auto Firestore e save korar hook set kore
   void initHooks() {
@@ -161,10 +187,14 @@ class ClinicalSyncService {
     if (!_canSync || pid.isEmpty) return;
     final u = authService.currentUser;
     final name = (u != null && u.id == pid && u.name.trim().isNotEmpty) ? u.name.trim() : _names[pid];
+    final photo = (u != null && u.id == pid && (u.profilePhotoPath?.trim().isNotEmpty ?? false))
+        ? u.profilePhotoPath!.trim()
+        : _photos[pid];
     try {
       await _db.collection(_col).doc(pid).set({
         'patientId': pid,
         if (name != null && name.isNotEmpty) 'patientName': name,
+        if (photo != null && photo.isNotEmpty) 'patientPhotoPath': photo,
         'updatedAt': FieldValue.serverTimestamp(),
         ...fields,
       }, SetOptions(merge: true));
@@ -204,6 +234,8 @@ class ClinicalSyncService {
   void _hydrate(String pid, Map<String, dynamic> d, {required bool loadReminders}) {
     final name = (d['patientName'] as String? ?? '').trim();
     if (name.isNotEmpty) _names[pid] = name;
+    final photo = (d['patientPhotoPath'] as String? ?? '').trim();
+    if (photo.isNotEmpty) _photos[pid] = photo;
 
     prescriptionStore.hydratePatient(
       patientId: pid,
@@ -234,13 +266,24 @@ class ClinicalSyncService {
   }
 
   // patient login korle tar puro clinical record load kore
-  Future<void> loadForPatient(String pid, {String? patientName, MedicalHistory? fallbackUserHistory}) async {
+  Future<void> loadForPatient(
+    String pid, {
+    String? patientName,
+    String? patientPhotoPath,
+    MedicalHistory? fallbackUserHistory,
+  }) async {
     initHooks();
-    if (patientName?.trim().isNotEmpty == true) _names[pid] = patientName!.trim();
+    cachePatientMeta(pid, name: patientName, photoPath: patientPhotoPath);
     if (!_canSync || pid.isEmpty) return;
     try {
       final data = (await _db.collection(_col).doc(pid).get()).data();
       if (data != null) _hydrate(pid, data, loadReminders: true);
+      // age photo upload kora thakle kintu patient_records e na thakle auto sync kore dey
+      final remotePhoto = (data?['patientPhotoPath'] as String? ?? '').trim();
+      final localPhoto = patientPhotoPath?.trim() ?? '';
+      if (localPhoto.isNotEmpty && remotePhoto != localPhoto) {
+        await syncPatientMeta(pid, name: patientName, photoPath: localPhoto);
+      }
       if (medicalHistoryStore.rawHistoryFor(pid) == null && fallbackUserHistory != null) {
         medicalHistoryStore.hydratePatient(pid, fallbackUserHistory);
         await syncMedicalHistory(pid);
@@ -279,6 +322,7 @@ class ClinicalSyncService {
   void clearLiveCache() {
     if (kUseDemoMode) return;
     _names.clear();
+    _photos.clear();
     prescriptionStore.clearAll();
     medicalHistoryStore.clearAll();
     checkupReportStore.clearAll();

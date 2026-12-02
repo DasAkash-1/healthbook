@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/app_models.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/payment_service.dart';
 import '../services/prescription_store.dart';
 import '../theme/app_theme.dart';
@@ -33,7 +34,10 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
   late int _filter = widget.initialFilter;
 
   Future<void> _refresh() async {
-    await clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true);
+    await Future.wait([
+      clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true),
+      clinicalSyncService.loadForDoctor(widget.doctorId),
+    ]);
     if (mounted) setState(() {});
   }
 
@@ -164,7 +168,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
         (_filter == 0 && cancelled.isNotEmpty);
 
     return Scaffold(
-      backgroundColor: kCanvas,
+      backgroundColor: kDoctorCanvas,
       body: SafeArea(
         child: Column(
           children: [
@@ -298,7 +302,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
             children: [
               Row(
                 children: [
-                  ProfileAvatar(name: name, radius: 22),
+                  ProfileAvatar(name: name, photoPath: clinicalSyncService.patientPhotoFor(a.patientId, fallback: a.patientPhotoPath), radius: 22),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -317,8 +321,8 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       label: a.isPaid
                           ? '${formatBdt(a.consultationFee)} • Paid'
                           : formatBdt(a.consultationFee),
-                      bg: a.isPaid ? kPrimaryBlueSoft : kCanvas,
-                      fg: a.isPaid ? kPrimaryBlue : kTextSub,
+                      bg: a.isPaid ? kTealSoft : kCanvas,
+                      fg: a.isPaid ? kTealText : kTextSub,
                     ),
                 ],
               ),
@@ -395,7 +399,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                ProfileAvatar(name: name, radius: 22),
+                ProfileAvatar(name: name, photoPath: clinicalSyncService.patientPhotoFor(a.patientId, fallback: a.patientPhotoPath), radius: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -423,10 +427,10 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                         const SizedBox(height: 6),
                         const Row(
                           children: [
-                            Icon(CupertinoIcons.doc_text, size: 13.5, color: kPrimaryBlue),
+                            Icon(CupertinoIcons.doc_text, size: 13.5, color: kTeal),
                             SizedBox(width: 4),
                             Text('Tap to open prescriptions & records',
-                                style: TextStyle(fontSize: 12, color: kPrimaryBlue, fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontSize: 12, color: kTealText, fontWeight: FontWeight.w700)),
                           ],
                         ),
                       ],

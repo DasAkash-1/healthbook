@@ -255,6 +255,11 @@ class FakeAuthService implements AuthService {
     _accounts[key] = _Account(password: password, user: user);
 
     if (role == UserRole.patient) {
+      clinicalSyncService.cachePatientMeta(
+        key,
+        name: profile.name,
+        photoPath: profile.profilePhotoPath,
+      );
       medicalHistoryStore.save(
         patientId: key,
         editorId: key,
@@ -295,6 +300,13 @@ class FakeAuthService implements AuthService {
     }
     _current = account.user;
     locationStore.syncFromUser(account.user);
+    if (account.user.role == UserRole.patient) {
+      clinicalSyncService.cachePatientMeta(
+        account.user.id,
+        name: account.user.name,
+        photoPath: account.user.profilePhotoPath,
+      );
+    }
     return account.user;
   }
 
@@ -357,6 +369,19 @@ class FakeAuthService implements AuthService {
     if (_current?.id == key) {
       _current = updatedUser;
       locationStore.syncFromUser(updatedUser);
+    }
+
+    if (account.user.role == UserRole.patient) {
+      await clinicalSyncService.syncPatientMeta(
+        key,
+        name: updatedUser.name,
+        photoPath: updatedUser.profilePhotoPath,
+      );
+      await clinicStore.syncPatientPhotoOnAppointments(
+        key,
+        name: updatedUser.name,
+        photoPath: updatedUser.profilePhotoPath,
+      );
     }
 
     if (account.user.role == UserRole.doctor) {
@@ -467,6 +492,7 @@ class FirebaseAuthService implements AuthService {
         batch.set(_db.collection('patient_records').doc(uid), {
           'patientId': uid,
           'patientName': profile.name,
+          'patientPhotoPath': profile.profilePhotoPath ?? '',
           'authorizedDoctors': <String>[],
           if (history != null)
             'medicalHistory': ClinicalSyncService.medicalHistoryToMap(history),
@@ -583,6 +609,7 @@ class FirebaseAuthService implements AuthService {
         await clinicalSyncService.loadForPatient(
           uid,
           patientName: user.name,
+          patientPhotoPath: user.profilePhotoPath,
           fallbackUserHistory: fallbackHistory,
         );
       } else {
@@ -730,6 +757,12 @@ class FirebaseAuthService implements AuthService {
         homeLng: profile.homeLng,
       );
       locationStore.syncFromUser(_current);
+
+      if (role == UserRole.patient) {
+        final photo = profile.profilePhotoPath ?? _current?.profilePhotoPath;
+        await clinicalSyncService.syncPatientMeta(uid, name: profile.name, photoPath: photo);
+        await clinicStore.syncPatientPhotoOnAppointments(uid, name: profile.name, photoPath: photo);
+      }
     } on FirebaseException catch (e) {
       throw AuthException('Could not update profile (${e.code}).');
     }

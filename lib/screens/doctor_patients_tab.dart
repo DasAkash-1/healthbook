@@ -19,6 +19,7 @@ import 'test_results_screen.dart';
 class _PatientRosterItem {
   final String patientId;
   final String name;
+  final String? photoPath;
   final int appointmentCount;
   final bool hasSharedRecords;
   final Appointment? nextVisit;
@@ -28,6 +29,7 @@ class _PatientRosterItem {
   const _PatientRosterItem({
     required this.patientId,
     required this.name,
+    this.photoPath,
     required this.appointmentCount,
     required this.hasSharedRecords,
     this.nextVisit,
@@ -84,10 +86,13 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
         ..sort((a, b) => b.start.compareTo(a.start));
 
       String name = clinicalSyncService.patientNameFor(pid) ?? pid;
+      String? photo = clinicalSyncService.patientPhotoFor(pid);
       for (final a in list) {
-        if (a.patientName.trim().isNotEmpty) {
+        if (a.patientName.trim().isNotEmpty && name == pid) {
           name = a.patientName.trim();
-          break;
+        }
+        if ((photo == null || photo.isEmpty) && a.patientPhotoPath.trim().isNotEmpty) {
+          photo = a.patientPhotoPath.trim();
         }
       }
 
@@ -105,6 +110,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
       items.add(_PatientRosterItem(
         patientId: pid,
         name: name,
+        photoPath: photo,
         appointmentCount: list.length,
         hasSharedRecords: sharedIds.contains(pid),
         nextVisit: nextVisit,
@@ -169,13 +175,17 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
               ),
               const SizedBox(height: 8),
               _sheetAction(ctx, CupertinoIcons.capsule_fill, 'Prescriptions',
-                  PrescriptionsScreen(patientId: item.patientId, isDoctor: true)),
+                  PrescriptionsScreen(patientId: item.patientId, isDoctor: true),
+                  iconColor: kOrange),
               _sheetAction(ctx, CupertinoIcons.doc_plaintext, 'Checkup Reports',
-                  CheckupReportsScreen(patientId: item.patientId, isDoctor: true)),
+                  CheckupReportsScreen(patientId: item.patientId, isDoctor: true),
+                  iconColor: kTeal),
               _sheetAction(ctx, CupertinoIcons.lab_flask_solid, 'Lab Test Results',
-                  TestResultsScreen(patientId: item.patientId, isDoctor: true)),
+                  TestResultsScreen(patientId: item.patientId, isDoctor: true),
+                  iconColor: kTeal),
               _sheetAction(ctx, CupertinoIcons.heart_fill, 'Medical History & Allergies',
-                  MedicalHistoryScreen(patientId: item.patientId)),
+                  MedicalHistoryScreen(patientId: item.patientId),
+                  iconColor: kTextDanger),
             ],
           ),
         ),
@@ -183,8 +193,8 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     );
   }
 
-  Widget _sheetAction(BuildContext ctx, IconData icon, String title, Widget screen) => ListTile(
-        leading: Icon(icon, color: kOrange, size: 21),
+  Widget _sheetAction(BuildContext ctx, IconData icon, String title, Widget screen, {Color iconColor = kTeal}) => ListTile(
+        leading: Icon(icon, color: iconColor, size: 21),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
         onTap: () {
@@ -219,7 +229,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
             const SizedBox(height: 16),
             Row(
               children: [
-                ProfileAvatar(name: item.name, radius: 24),
+                ProfileAvatar(name: item.name, photoPath: item.photoPath, radius: 24),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -285,7 +295,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     }).toList();
 
     return Container(
-      color: kCard,
+      color: kDoctorCanvas,
       child: SafeArea(
         child: Column(
           children: [
@@ -309,7 +319,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: kCanvas,
+                  fillColor: kCard,
                   hintText: 'Search patients...',
                   prefixIcon: const Icon(CupertinoIcons.search, size: 19, color: kInkBlack),
                   suffixIcon: _query.isNotEmpty
@@ -407,19 +417,19 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
   Widget _patientCard(_PatientRosterItem item) {
     final visit = item.nextVisit ?? item.pendingRequest ?? item.latestVisit;
     final (badgeLabel, badgeDot, badgeBg, badgeFg) = item.hasSharedRecords
-        ? ('Records Shared', kTextSuccess, kCard, kTextDark)
+        ? ('Records Shared', kTeal, kTealSoft, kTealText)
         : (item.pendingRequest != null
-            ? ('Pending Request', kOrange, kCard, kTextDark)
+            ? ('Pending Request', kOrange, kOrangeSoft, kOrangeText)
             : (item.nextVisit != null
-                ? ('Upcoming Visit', kPrimaryBlue, kCard, kTextDark)
-                : ('Past Patient', kTextMuted, kCard, kTextSub)));
+                ? ('Upcoming Visit', kPrimaryBlue, kPrimaryBlueSoft, kPrimaryBlue)
+                : ('Past Patient', kTextMuted, kCanvas, kTextSub)));
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kCanvas,
+        color: kCard,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: kBorder.withValues(alpha: 0.7)),
+        border: Border.all(color: kBorder.withValues(alpha: 0.85)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,7 +501,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                 ),
               ),
               const SizedBox(width: 12),
-              ProfileAvatar(name: item.name, radius: 34),
+              ProfileAvatar(name: item.name, photoPath: item.photoPath, radius: 34),
             ],
           ),
           const SizedBox(height: 14),
@@ -520,8 +530,8 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                       child: ElevatedButton(
                         onPressed: () => _openRecordsSheet(item),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: kCard,
-                          foregroundColor: kTextDark,
+                          backgroundColor: kTealSoft,
+                          foregroundColor: kTealText,
                           minimumSize: const Size(0, 44),
                         ),
                         child: const Text('Records'),

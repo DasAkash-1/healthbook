@@ -203,6 +203,7 @@ class ClinicStore {
         'id': a.id,
         'patientId': a.patientId,
         'patientName': a.patientName,
+        'patientPhotoPath': a.patientPhotoPath,
         'doctorId': a.doctorId,
         'start': Timestamp.fromDate(a.start),
         'visitType': a.visitType,
@@ -233,6 +234,7 @@ class ClinicStore {
       id: doc.id,
       patientId: data['patientId'] as String? ?? '',
       patientName: data['patientName'] as String? ?? '',
+      patientPhotoPath: data['patientPhotoPath'] as String? ?? '',
       doctorId: data['doctorId'] as String? ?? '',
       start: _hourStart(start),
       visitType: data['visitType'] as String? ?? '',
@@ -288,6 +290,56 @@ class ClinicStore {
       }
     } catch (e) {
       debugPrint('appointments load hoyni: $e');
+    }
+  }
+
+  // patient photo ba name update korle tar cached + Firestore appointments e o mirror kore
+  Future<void> syncPatientPhotoOnAppointments(
+    String patientId, {
+    String? name,
+    String? photoPath,
+  }) async {
+    if (patientId.isEmpty) return;
+    final cleanName = name?.trim() ?? '';
+    final cleanPhoto = photoPath?.trim() ?? '';
+    for (int i = 0; i < _appointments.length; i++) {
+      final a = _appointments[i];
+      if (a.patientId != patientId) continue;
+      _appointments[i] = Appointment(
+        id: a.id,
+        patientId: a.patientId,
+        patientName: cleanName.isNotEmpty ? cleanName : a.patientName,
+        patientPhotoPath: cleanPhoto.isNotEmpty ? cleanPhoto : a.patientPhotoPath,
+        doctorId: a.doctorId,
+        start: a.start,
+        visitType: a.visitType,
+        note: a.note,
+        status: a.status,
+        reason: a.reason,
+        approvalNote: a.approvalNote,
+        consultationFee: a.consultationFee,
+        paymentStatus: a.paymentStatus,
+        paymentMethod: a.paymentMethod,
+        transactionId: a.transactionId,
+      );
+    }
+    if (!_canUseFirestore || (cleanName.isEmpty && cleanPhoto.isEmpty)) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('appointments')
+          .where('patientId', isEqualTo: patientId)
+          .get();
+      if (snap.docs.isEmpty) return;
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in snap.docs) {
+        batch.set(doc.reference, {
+          if (cleanName.isNotEmpty) 'patientName': cleanName,
+          if (cleanPhoto.isNotEmpty) 'patientPhotoPath': cleanPhoto,
+        }, SetOptions(merge: true));
+      }
+      await batch.commit();
+    } catch (e) {
+      debugPrint('appointment photo sync hoyni ($patientId): $e');
     }
   }
 
@@ -516,6 +568,7 @@ class ClinicStore {
     String visitType = '',
     String note = '',
     String patientName = '',
+    String patientPhotoPath = '',
     String paymentStatus = 'unpaid',
     String paymentMethod = '',
     String transactionId = '',
@@ -563,6 +616,7 @@ class ClinicStore {
       id: uniqueId,
       patientId: patientId,
       patientName: patientName,
+      patientPhotoPath: patientPhotoPath,
       doctorId: doctorId,
       start: normalizedStart,
       visitType: visitType,
