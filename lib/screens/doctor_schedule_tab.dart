@@ -285,7 +285,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
             if (hasAccess) ...[
               const SizedBox(height: 16),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: kTeal),
+                style: ElevatedButton.styleFrom(backgroundColor: kInkBlack),
                 onPressed: () {
                   Navigator.pop(ctx);
                   Navigator.push(
@@ -398,7 +398,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
     final selectedHour = hours[safeIdx];
 
     return Container(
-      color: kDoctorCanvas,
+      color: kCard,
       child: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 112),
@@ -430,7 +430,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: [
                   BoxShadow(
-                    color: kDoctorHeroStart.withValues(alpha: 0.22),
+                    color: kPrimaryBlue.withValues(alpha: 0.20),
                     blurRadius: 18,
                     offset: const Offset(0, 7),
                   ),
@@ -440,7 +440,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                 borderRadius: BorderRadius.circular(26),
                 child: Container(
                   decoration: const BoxDecoration(
-                    gradient: AppTheme.doctorHeroGradient,
+                    gradient: AppTheme.electricBlueGradient,
                   ),
                 child: Stack(
                   children: [
@@ -527,7 +527,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                                 child: ElevatedButton.icon(
                                   onPressed: _openFullDay,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: kPrimaryBlue,
+                                    backgroundColor: kInkBlack,
                                     foregroundColor: Colors.white,
                                     minimumSize: const Size(0, 42),
                                     textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),

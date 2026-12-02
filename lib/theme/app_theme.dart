@@ -14,11 +14,11 @@ class AppTheme {
     colors: [kIndigoDark, kIndigoMid],
   );
 
-  // Flagship Electric Royal Blue gradient (used consistently across Patient & Doctor heroes)
+  // Flagship Cobalt Blue gradient (Patient & Doctor Appointment + Featured Quick Access e exact same)
   static const LinearGradient electricBlueGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF6B96FF), Color(0xFF4275F9)],
+    colors: [Color(0xFF5B80FF), kPrimaryBlue],
   );
 
   static const LinearGradient orangeGradient = LinearGradient(
@@ -44,16 +44,16 @@ class AppTheme {
   static const LinearGradient softBlueBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.30, 1.0],
-    colors: [Color(0xFFEEF3FF), kCard, kCard],
+    stops: [0.0, 0.24, 1.0],
+    colors: [Color(0xFFF2F5FF), kCard, kCard],
   );
 
-  // Doctor screens er jonno crisp clinical slate backdrop (low glare, executive look)
+  // Doctor screens er jonno crisp pure-white neutral fade (reference image er moto clean)
   static const LinearGradient doctorBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    stops: [0.0, 0.28, 1.0],
-    colors: [kDoctorCanvas, Color(0xFFF9FAFC), kCard],
+    stops: [0.0, 0.24, 1.0],
+    colors: [Color(0xFFF4F6FA), kCard, kCard],
   );
 
   static bool get _isFlutterTest =>

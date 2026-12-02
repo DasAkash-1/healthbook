@@ -176,16 +176,16 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
               const SizedBox(height: 8),
               _sheetAction(ctx, CupertinoIcons.capsule_fill, 'Prescriptions',
                   PrescriptionsScreen(patientId: item.patientId, isDoctor: true),
-                  iconColor: kOrange),
+                  badgeBg: kLavender),
               _sheetAction(ctx, CupertinoIcons.doc_plaintext, 'Checkup Reports',
                   CheckupReportsScreen(patientId: item.patientId, isDoctor: true),
-                  iconColor: kTeal),
+                  badgeBg: kMint),
               _sheetAction(ctx, CupertinoIcons.lab_flask_solid, 'Lab Test Results',
                   TestResultsScreen(patientId: item.patientId, isDoctor: true),
-                  iconColor: kTeal),
+                  badgeBg: kSky),
               _sheetAction(ctx, CupertinoIcons.heart_fill, 'Medical History & Allergies',
                   MedicalHistoryScreen(patientId: item.patientId),
-                  iconColor: kTextDanger),
+                  badgeBg: kPeach),
             ],
           ),
         ),
@@ -193,8 +193,8 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     );
   }
 
-  Widget _sheetAction(BuildContext ctx, IconData icon, String title, Widget screen, {Color iconColor = kTeal}) => ListTile(
-        leading: Icon(icon, color: iconColor, size: 21),
+  Widget _sheetAction(BuildContext ctx, IconData icon, String title, Widget screen, {Color badgeBg = kMint}) => ListTile(
+        leading: PastelIconCircle(icon: icon, bg: badgeBg, iconColor: kInkBlack, size: 36, iconSize: 17),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
         trailing: const Icon(CupertinoIcons.chevron_right, size: 16),
         onTap: () {
@@ -295,7 +295,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     }).toList();
 
     return Container(
-      color: kDoctorCanvas,
+      color: kCard,
       child: SafeArea(
         child: Column(
           children: [
@@ -319,7 +319,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: kCard,
+                  fillColor: kCanvas,
                   hintText: 'Search patients...',
                   prefixIcon: const Icon(CupertinoIcons.search, size: 19, color: kInkBlack),
                   suffixIcon: _query.isNotEmpty
@@ -417,19 +417,18 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
   Widget _patientCard(_PatientRosterItem item) {
     final visit = item.nextVisit ?? item.pendingRequest ?? item.latestVisit;
     final (badgeLabel, badgeDot, badgeBg, badgeFg) = item.hasSharedRecords
-        ? ('Records Shared', kTeal, kTealSoft, kTealText)
+        ? ('Records Shared', kMintText, kMintSoft, kMintText)
         : (item.pendingRequest != null
-            ? ('Pending Request', kOrange, kOrangeSoft, kOrangeText)
+            ? ('Pending Request', kPeachText, kPeachSoft, kPeachText)
             : (item.nextVisit != null
-                ? ('Upcoming Visit', kPrimaryBlue, kPrimaryBlueSoft, kPrimaryBlue)
-                : ('Past Patient', kTextMuted, kCanvas, kTextSub)));
+                ? ('Upcoming Visit', kSkyText, kSkySoft, kSkyText)
+                : ('Past Patient', kTextMuted, kCard, kTextSub)));
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: kCard,
+        color: kCanvas,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: kBorder.withValues(alpha: 0.85)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -530,8 +529,8 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                       child: ElevatedButton(
                         onPressed: () => _openRecordsSheet(item),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: kTealSoft,
-                          foregroundColor: kTealText,
+                          backgroundColor: kCard,
+                          foregroundColor: kInkBlack,
                           minimumSize: const Size(0, 44),
                         ),
                         child: const Text('Records'),

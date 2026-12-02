@@ -321,8 +321,8 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                       label: a.isPaid
                           ? '${formatBdt(a.consultationFee)} • Paid'
                           : formatBdt(a.consultationFee),
-                      bg: a.isPaid ? kTealSoft : kCanvas,
-                      fg: a.isPaid ? kTealText : kTextSub,
+                      bg: a.isPaid ? kMintSoft : kCanvas,
+                      fg: a.isPaid ? kMintText : kTextSub,
                     ),
                 ],
               ),
@@ -427,10 +427,10 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                         const SizedBox(height: 6),
                         const Row(
                           children: [
-                            Icon(CupertinoIcons.doc_text, size: 13.5, color: kTeal),
+                            Icon(CupertinoIcons.doc_text, size: 13.5, color: kPrimaryBlue),
                             SizedBox(width: 4),
                             Text('Tap to open prescriptions & records',
-                                style: TextStyle(fontSize: 12, color: kTealText, fontWeight: FontWeight.w700)),
+                                style: TextStyle(fontSize: 12, color: kPrimaryBlue, fontWeight: FontWeight.w700)),
                           ],
                         ),
                       ],

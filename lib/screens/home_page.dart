@@ -188,6 +188,7 @@ class _HomePageState extends State<HomePage> {
               onAction: () => setState(() => _tab = 1),
             ),
             const SizedBox(height: 12),
+            // Reference UI er 88/10/2 system: 1 dominant Cobalt Blue card + 3 clean mist cards with pastel badges
             Row(
               children: [
                 Expanded(
@@ -207,7 +208,7 @@ class _HomePageState extends State<HomePage> {
                     unit: 'Active',
                     title: 'Medicines',
                     sub: 'Prescriptions & doses',
-                    tone: _BentoTone.black,
+                    tone: _BentoTone.lavender,
                     onTap: () => _open(PrescriptionsScreen(patientId: pid)),
                   ),
                 ),
@@ -222,7 +223,7 @@ class _HomePageState extends State<HomePage> {
                     unit: 'Reports',
                     title: 'Lab Tests',
                     sub: 'Diagnostic results',
-                    tone: _BentoTone.teal,
+                    tone: _BentoTone.sky,
                     onTap: () => _open(TestResultsScreen(patientId: pid)),
                   ),
                 ),
@@ -233,7 +234,7 @@ class _HomePageState extends State<HomePage> {
                     unit: bmi != null ? bmi.categoryLabel : 'BMI',
                     title: 'Body Vitals',
                     sub: 'Measure health score',
-                    tone: _BentoTone.orange,
+                    tone: _BentoTone.peach,
                     onTap: () => _open(const BmiScreen()),
                   ),
                 ),
@@ -648,38 +649,16 @@ class _HomePageState extends State<HomePage> {
     required _BentoTone tone,
     required VoidCallback onTap,
   }) {
-    final isLight = tone == _BentoTone.light || tone == _BentoTone.teal;
-    final Gradient? grad = switch (tone) {
-      _BentoTone.blue => AppTheme.electricBlueGradient,
-      _BentoTone.orange => AppTheme.orangeGradient,
-      _ => null,
-    };
-    final Color? solidBg = switch (tone) {
-      _BentoTone.black => kInkBlack,
-      _BentoTone.teal => kTealSoft,
-      _BentoTone.light => kCanvas,
-      _ => null,
-    };
-    final Color shadowColor = switch (tone) {
-      _BentoTone.blue => kPrimaryBlue.withValues(alpha: 0.13),
-      _BentoTone.orange => kOrange.withValues(alpha: 0.15),
-      _BentoTone.black => kInkBlack.withValues(alpha: 0.16),
-      _ => Colors.transparent,
-    };
+    final isFeatured = tone == _BentoTone.blue;
+    final isLight = !isFeatured;
     final Color arrowBg = switch (tone) {
       _BentoTone.blue => Colors.white,
-      _BentoTone.orange => Colors.white,
-      _BentoTone.black => Colors.white.withValues(alpha: 0.15),
-      _BentoTone.teal => kCard,
-      _BentoTone.light => kPrimaryBlueSoft,
+      _BentoTone.lavender => kLavender,
+      _BentoTone.sky => kSky,
+      _BentoTone.peach => kPeach,
+      _BentoTone.mint => kMint,
     };
-    final Color arrowFg = switch (tone) {
-      _BentoTone.blue => kInkBlack,
-      _BentoTone.orange => kOrange,
-      _BentoTone.black => Colors.white,
-      _BentoTone.teal => kTeal,
-      _BentoTone.light => kPrimaryBlue,
-    };
+    const Color arrowFg = kInkBlack;
 
     return Material(
       color: Colors.transparent,
@@ -689,16 +668,15 @@ class _HomePageState extends State<HomePage> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: solidBg,
-            gradient: grad,
+            color: isFeatured ? null : kCanvas,
+            gradient: isFeatured ? AppTheme.electricBlueGradient : null,
             borderRadius: BorderRadius.circular(24),
-            border: isLight ? Border.all(color: (tone == _BentoTone.teal ? kTeal : kBorder).withValues(alpha: tone == _BentoTone.teal ? 0.22 : 0.75)) : null,
             boxShadow: [
-              if (!isLight)
+              if (isFeatured)
                 BoxShadow(
-                  color: shadowColor,
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
+                  color: kPrimaryBlue.withValues(alpha: 0.18),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
             ],
           ),
@@ -898,10 +876,10 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Container(
-      color: kWarmCanvas,
+      color: kCard,
       child: SafeArea(
         child: RefreshIndicator(
-          color: kOrange,
+          color: kPrimaryBlue,
           onRefresh: _sync,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -915,16 +893,22 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 18),
 
-            // Clinical Orange summary banner
+            // Reference UI er obsidian bar + pastel mint badge summary banner
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               decoration: BoxDecoration(
-                gradient: AppTheme.orangeGradient,
-                borderRadius: BorderRadius.circular(22),
+                color: kInkBlack,
+                borderRadius: BorderRadius.circular(24),
               ),
               child: Row(
                 children: [
-                  const Icon(CupertinoIcons.heart_circle_fill, color: Colors.white, size: 28),
+                  const PastelIconCircle(
+                    icon: CupertinoIcons.heart_fill,
+                    bg: kMint,
+                    iconColor: kInkBlack,
+                    size: 40,
+                    iconSize: 19,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -947,12 +931,11 @@ class _HomePageState extends State<HomePage> {
             Text('Records & Tools', style: AppTheme.sectionTitle()),
             const SizedBox(height: 10),
 
-            // Unified crisp white grouped card (clean rhythm, zero clutter!)
+            // Soft mist grouped card + pastel icon circles (reference Food Diary style)
             Container(
               decoration: BoxDecoration(
-                color: kCard,
+                color: kCanvas,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: kBorder),
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -960,31 +943,33 @@ class _HomePageState extends State<HomePage> {
                   _recRow(CupertinoIcons.capsule_fill, 'Prescriptions',
                       meds == 0 ? 'No active medicines yet' : '$meds active medicine(s)',
                       () => _open(PrescriptionsScreen(patientId: pid)),
-                      iconColor: kOrange),
-                  const Divider(height: 1, indent: 56, color: kBorder),
+                      badgeBg: kLavender),
+                  const Divider(height: 1, indent: 68, color: kBorder),
                   _recRow(CupertinoIcons.lab_flask_solid, 'Test Results',
                       tests.isEmpty ? 'No tests recommended yet' : '${tests.length} diagnostic test(s)',
                       () => _open(TestResultsScreen(patientId: pid)),
-                      iconColor: kTeal),
-                  const Divider(height: 1, indent: 56, color: kBorder),
+                      badgeBg: kSky),
+                  const Divider(height: 1, indent: 68, color: kBorder),
                   _recRow(CupertinoIcons.doc_plaintext, 'Checkup Reports',
                       reports == 0 ? 'No checkup reports yet' : '$reports doctor report(s)',
                       () => _open(CheckupReportsScreen(patientId: pid)),
-                      iconColor: kTeal),
-                  const Divider(height: 1, indent: 56, color: kBorder),
+                      badgeBg: kMint),
+                  const Divider(height: 1, indent: 68, color: kBorder),
                   _recRow(CupertinoIcons.heart_fill, 'BMI & Body Vitals',
                       bmi != null ? '${bmi.value.toStringAsFixed(1)} • ${bmi.categoryLabel}' : 'Measure adult BMI score',
                       () => _open(const BmiScreen()),
-                      iconColor: kOrange),
-                  const Divider(height: 1, indent: 56, color: kBorder),
+                      badgeBg: kPeach),
+                  const Divider(height: 1, indent: 68, color: kBorder),
                   _recRow(CupertinoIcons.shield_lefthalf_fill, 'Medical History',
                       history == null ? 'Add allergies & conditions' : 'Updated ${formatDay(history.updatedAt)}',
                       () => _open(MedicalHistoryScreen(patientId: pid)),
+                      badgeBg: kBgDanger,
                       iconColor: kTextDanger),
-                  const Divider(height: 1, indent: 56, color: kBorder),
+                  const Divider(height: 1, indent: 68, color: kBorder),
                   _recRow(CupertinoIcons.creditcard_fill, 'Payment Receipts',
                       'Consultation invoices & refunds',
                       () => _open(PaymentHistoryScreen(userId: pid, isDoctor: false)),
+                      badgeBg: kPrimaryBlueSoft,
                       iconColor: kPrimaryBlue),
                 ],
               ),
@@ -996,10 +981,17 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _recRow(IconData icon, String title, String sub, VoidCallback onTap, {Color iconColor = kOrange}) {
+  Widget _recRow(
+    IconData icon,
+    String title,
+    String sub,
+    VoidCallback onTap, {
+    Color badgeBg = kPeach,
+    Color iconColor = kInkBlack,
+  }) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      leading: Icon(icon, color: iconColor, size: 22),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      leading: PastelIconCircle(icon: icon, bg: badgeBg, iconColor: iconColor, size: 38, iconSize: 18),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5, color: kTextDark)),
       subtitle: Text(sub, style: const TextStyle(fontSize: 12.5, color: kTextSub)),
       trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: kTextMuted),
@@ -1241,20 +1233,8 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 3),
                   Text(email, style: const TextStyle(fontSize: 13, color: kTextSub)),
                   const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(20)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(CupertinoIcons.checkmark_seal_fill, size: 14, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text(
-                          blood.isNotEmpty ? 'Healthbook ID • $blood' : 'Healthbook ID • $shortId',
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ],
-                    ),
+                  VerifiedProfilePill(
+                    label: blood.isNotEmpty ? 'Healthbook ID • $blood' : 'Healthbook ID • $shortId',
                   ),
                 ],
               ),
@@ -1423,4 +1403,4 @@ class _EmergencyCard extends StatelessWidget {
   }
 }
 
-enum _BentoTone { blue, black, teal, light, orange }
+enum _BentoTone { blue, lavender, sky, peach, mint }

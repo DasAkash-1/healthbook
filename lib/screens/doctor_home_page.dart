@@ -359,6 +359,7 @@ class _DashboardTabState extends State<_DashboardTab> {
             ),
             const SizedBox(height: 16),
 
+            // Appointment hero ar featured quick access box duitai exact same Cobalt Blue
             Row(
               children: [
                 Expanded(
@@ -368,9 +369,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'Visits Today',
                     sub: 'Scheduled sessions',
                     featured: !highlightRequests,
-                    accent: kPrimaryBlue,
-                    accentSoft: kPrimaryBlueSoft,
-                    featuredGradient: AppTheme.electricBlueGradient,
+                    badgeBg: kSky,
                     onTap: () => widget.onSwitchTab(1),
                   ),
                 ),
@@ -382,9 +381,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'Requests',
                     sub: highlightRequests ? 'Needs approval' : 'All reviewed',
                     featured: highlightRequests,
-                    accent: kOrange,
-                    accentSoft: kOrangeSoft,
-                    featuredGradient: AppTheme.orangeGradient,
+                    badgeBg: kPeach,
                     onTap: () => widget.onOpenNotifications(initialFilter: 1),
                   ),
                 ),
@@ -400,8 +397,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'My Patients',
                     sub: 'Full patient roster',
                     featured: false,
-                    accent: kTeal,
-                    accentSoft: kTealSoft,
+                    badgeBg: kMint,
                     onTap: () => widget.onSwitchTab(2),
                   ),
                 ),
@@ -413,8 +409,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                     title: 'Open Today',
                     sub: 'Bookable hours',
                     featured: false,
-                    accent: kIndigo,
-                    accentSoft: kIndigoSoft,
+                    badgeBg: kLavender,
                     onTap: () => widget.onSwitchTab(1),
                   ),
                 ),
@@ -473,7 +468,7 @@ class _DashboardTabState extends State<_DashboardTab> {
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: kDoctorHeroStart.withValues(alpha: 0.22),
+            color: kPrimaryBlue.withValues(alpha: 0.22),
             blurRadius: 18,
             offset: const Offset(0, 7),
           ),
@@ -489,7 +484,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                 : widget.onOpenNotifications(initialFilter: 2),
             child: Container(
               decoration: const BoxDecoration(
-                gradient: AppTheme.doctorHeroGradient,
+                gradient: AppTheme.electricBlueGradient,
               ),
               child: Stack(
                 children: [
@@ -599,9 +594,7 @@ class _DashboardTabState extends State<_DashboardTab> {
     required String title,
     required String sub,
     required bool featured,
-    Color accent = kPrimaryBlue,
-    Color accentSoft = kPrimaryBlueSoft,
-    LinearGradient featuredGradient = AppTheme.electricBlueGradient,
+    required Color badgeBg,
     required VoidCallback onTap,
   }) {
     return Material(
@@ -612,16 +605,16 @@ class _DashboardTabState extends State<_DashboardTab> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: featured ? null : kCard,
-            gradient: featured ? featuredGradient : null,
+            // featured box Cobalt Blue (Appointment card er sathe same), baki gula soft mist surface
+            color: featured ? null : kCanvas,
+            gradient: featured ? AppTheme.electricBlueGradient : null,
             borderRadius: BorderRadius.circular(24),
-            border: featured ? null : Border.all(color: kBorder.withValues(alpha: 0.85)),
             boxShadow: [
               if (featured)
                 BoxShadow(
-                  color: accent.withValues(alpha: 0.18),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
+                  color: kPrimaryBlue.withValues(alpha: 0.18),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
             ],
           ),
@@ -654,18 +647,12 @@ class _DashboardTabState extends State<_DashboardTab> {
                       ],
                     ),
                   ),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: featured ? Colors.white : accentSoft,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      CupertinoIcons.arrow_up_right,
-                      size: 16,
-                      color: accent,
-                    ),
+                  PastelIconCircle(
+                    icon: CupertinoIcons.arrow_up_right,
+                    bg: featured ? Colors.white : badgeBg,
+                    iconColor: kInkBlack,
+                    size: 38,
+                    iconSize: 16,
                   ),
                 ],
               ),
@@ -758,8 +745,8 @@ class _DashboardTabState extends State<_DashboardTab> {
                   label: a.isPaid
                       ? '${formatBdt(a.consultationFee)} • Paid'
                       : (a.isRefunded ? 'Refunded' : formatBdt(a.consultationFee)),
-                  bg: a.isPaid ? kTealSoft : (a.isRefunded ? kOrangeSoft : kCard),
-                  fg: a.isPaid ? kTealText : (a.isRefunded ? kOrangeText : kTextDark),
+                  bg: a.isPaid ? kMintSoft : (a.isRefunded ? kPeachSoft : kCard),
+                  fg: a.isPaid ? kMintText : (a.isRefunded ? kPeachText : kTextDark),
                 ),
             ],
           ),
@@ -816,7 +803,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                     ).then((_) {
                       if (mounted) setState(() {});
                     }),
-                    style: TextButton.styleFrom(foregroundColor: kTealText),
+                    style: TextButton.styleFrom(foregroundColor: kPrimaryBlue),
                     child: const Text('Open Records'),
                   ),
               ],
@@ -1076,33 +1063,11 @@ class _ProfileTabState extends State<_ProfileTab> {
                   const SizedBox(height: 3),
                   Text(email, style: const TextStyle(fontSize: 13, color: kTextSub)),
                   const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: verified ? kDoctorHeroEnd : kOrangeSoft,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          verified ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.clock,
-                          size: 14,
-                          color: verified ? kTealOnDark : kOrange,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          verified
-                              ? 'Verified • ${doc?.specialty ?? 'Specialist'}'
-                              : 'Verification Pending',
-                          style: TextStyle(
-                            color: verified ? Colors.white : kOrange,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                  VerifiedProfilePill(
+                    verified: verified,
+                    label: verified
+                        ? 'Verified • ${doc?.specialty ?? 'Specialist'}'
+                        : 'Verification Pending',
                   ),
                   if (kDebugMode && !verified)
                     TextButton(

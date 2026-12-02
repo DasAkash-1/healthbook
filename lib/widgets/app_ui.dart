@@ -974,3 +974,69 @@ class EmptyStateBox extends StatelessWidget {
     );
   }
 }
+
+// Patient ar Doctor profile er exact same verified badge (obsidian pill + mint seal)
+class VerifiedProfilePill extends StatelessWidget {
+  final String label;
+  final bool verified;
+
+  const VerifiedProfilePill({
+    super.key,
+    required this.label,
+    this.verified = true,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: verified ? kInkBlack : kPeachSoft,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              verified ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.clock,
+              size: 14,
+              color: verified ? kMint : kPeachText,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: verified ? Colors.white : kPeachText,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+// Reference UI er moto pastel circle er moddhe crisp dark icon
+class PastelIconCircle extends StatelessWidget {
+  final IconData icon;
+  final Color bg;
+  final Color iconColor;
+  final double size;
+  final double iconSize;
+
+  const PastelIconCircle({
+    super.key,
+    required this.icon,
+    required this.bg,
+    this.iconColor = kInkBlack,
+    this.size = 38,
+    this.iconSize = 18,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Icon(icon, size: iconSize, color: iconColor),
+      );
+}
