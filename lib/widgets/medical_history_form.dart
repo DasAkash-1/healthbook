@@ -1,3 +1,6 @@
+////
+// [medical_history_form.dart] allergies, conditions, surgeries ar current medicines er reusable input form widget
+//
 import 'package:flutter/material.dart';
 import '../models/medical_history.dart';
 

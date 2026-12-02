@@ -1,3 +1,6 @@
+////
+// [create_prescription_screen.dart] doctor er multi-medicine & recommended lab test prescription composer — save er age automatic allergy check + Firestore sync wait kore
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -62,6 +65,9 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
     }
   }
 
+  ////
+  // medicine & test validate -> patient allergy check -> prescriptionStore save -> Firestore sync wait kore
+  //
   Future<void> _submit() async {
     final medsList = <Medication>[];
     for (int i = 0; i < _meds.length; i++) {

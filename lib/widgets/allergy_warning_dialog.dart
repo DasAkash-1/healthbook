@@ -1,3 +1,6 @@
+////
+// [allergy_warning_dialog.dart] patient er allergy er sathe medicine conflict hole doctor k confirm korar warning dialog dekhay
+//
 import 'package:flutter/material.dart';
 
 import '../utils/allergy_check.dart';

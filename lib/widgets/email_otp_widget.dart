@@ -1,3 +1,6 @@
+////
+// [email_otp_widget.dart] reusable Pinput 6-digit OTP input box — resend timer, attempt error ar debug auto-fill banner soho
+//
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -80,6 +83,7 @@ class _EmailOtpWidgetState extends State<EmailOtpWidget> {
     });
   }
 
+  // EmailOtpService diye 6-digit OTP pathay ar 60-second resend countdown start kore
   Future<void> _sendCode({bool initial = false}) async {
     if (_sending) return;
     setState(() {
@@ -110,6 +114,7 @@ class _EmailOtpWidgetState extends State<EmailOtpWidget> {
     }
   }
 
+  // user er 6-digit Pinput code verify kore success hole parent screen er callback call kore
   Future<void> _verify([String? completedPin]) async {
     final code = (completedPin ?? _pinCtrl.text).trim();
     if (code.length != 6) {

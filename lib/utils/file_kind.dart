@@ -1,3 +1,6 @@
+////
+// [file_kind.dart] uploaded file er extension dekhe chine eta image naki PDF naki onno file
+//
 // What kind of file is this, going by its name or path? Decides how the app shows it.
 enum FileKind { pdf, image, other }
 

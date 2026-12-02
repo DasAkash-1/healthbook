@@ -1,6 +1,11 @@
+////
+// [app_models.dart] app er main data model gula — UserRole, AppointmentStatus, AppUser, Doctor (lat/lng + createdAt soho) ar Appointment
+//
 // app er core model gula (User, Doctor, Appointment, Summary)
+// app e dui dhoroner user role ache: patient ar doctor
 enum UserRole { patient, doctor }
 
+// appointment lifecycle: pending -> approved / rejected / cancelled
 enum AppointmentStatus { pending, approved, rejected, cancelled }
 
 // protita appointment slot 20 minute er
@@ -230,6 +235,7 @@ class Appointment {
   bool get isRefunded => paymentStatus == 'refunded';
 }
 
+// doctor dashboard er top summary metric gula (today visits, pending count, next visit)
 class DoctorSummary {
   final int visitsToday;
   final int pendingRequests;

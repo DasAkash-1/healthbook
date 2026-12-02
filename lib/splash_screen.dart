@@ -1,3 +1,6 @@
+////
+// [splash_screen.dart] app open korle animated Healthbook logo + ECG heartbeat pulse splash screen dekhay, startup load sesh hole next screen e jay
+//
 import 'dart:async';
 import 'dart:ui' show PathMetric;
 
@@ -72,6 +75,9 @@ class _SplashScreenState extends State<SplashScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) => _runStartup());
   }
 
+  ////
+  // minDuration (2.5s) ar startup loadTask (session restore + image cache) duita sesh hole next screen e fade hoye jay
+  //
   Future<void> _runStartup() async {
     final minDelay = Future<void>.delayed(widget.minDuration);
     final taskFuture = widget.loadTask != null
@@ -207,6 +213,7 @@ class _SplashScreenState extends State<SplashScreen>
 }
 
 // Draws a crisp baseline ECG waveform with a luminous animated cornflower-blue pulse sweep
+// custom Canvas painter — medical ECG heartbeat line er upor blue pulse sweep draw kore
 class _EcgPulsePainter extends CustomPainter {
   final double progress;
   const _EcgPulsePainter({required this.progress});

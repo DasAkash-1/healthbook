@@ -1,3 +1,6 @@
+////
+// [app_theme.dart] puro app er Material theme, Space Grotesk + Plus Jakarta Sans font ar Cobalt Blue gradient design token
+//
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';

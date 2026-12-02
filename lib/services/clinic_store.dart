@@ -1,3 +1,6 @@
+////
+// [clinic_store.dart] doctor catalog, verification, 7-day open slots & fees, appointment booking conflict rules (20-min slot, 1-hr gap) ar Firestore sync
+//
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +12,7 @@ import 'auth_service.dart' show kUseDemoMode;
 // Longest note a doctor can add when approving a request.
 const int kMaxApprovalNoteLength = 300;
 
+// booking conflict, unverified doctor ba invalid slot hole ei custom exception throw kore
 class BookingException implements Exception {
   final String message;
   BookingException(this.message);
@@ -50,6 +54,7 @@ class ClinicStore {
   bool get _canUseFirestore => !kUseDemoMode && Firebase.apps.isNotEmpty;
 
   // Sample doctors so patients can try the flow before real doctors sign up.
+  // app khali na dekhanor jonno 3 jon Sylhet demo doctor + kal er 9am-4pm slot seed kore
   void _seedDoctors() {
     final seeds = [
       const Doctor(
@@ -401,6 +406,7 @@ class ClinicStore {
     _verified.remove(doctorId);
   }
 
+  // name, specialty ba chamber address diye doctor filter kore (availableOnly check soho)
   List<Doctor> searchDoctors({
     String query = '',
     String? specialty,
@@ -494,6 +500,7 @@ class ClinicStore {
     }
   }
 
+  // doctor er 7-day schedule e specific hour open/close kore (booked slot close korte dey na)
   void setHourOpen(String doctorId, DateTime hour, bool open, {double? fee}) {
     final normalized = _hourStart(hour);
     final hours = _openHours.putIfAbsent(doctorId, () => <DateTime>{});
@@ -535,6 +542,7 @@ class ClinicStore {
 
   // ---------- Booking (patient) ----------
 
+  // patient er onno doctor er appointment er sathe kompokkhe 1 ghonta gap ache kina check kore
   bool _respectsGap(String patientId, String doctorId, DateTime start) {
     final end = start.add(kSlotLength);
     for (final a in _appointments) {
@@ -568,6 +576,9 @@ class ClinicStore {
     );
   }
 
+  ////
+  // booking er 5 ta core rule check kore (verified, 7-day window, free slot, same-day duplicate, 1-hr gap) tarpor Firestore e save kore
+  //
   Appointment requestAppointment({
     required String patientId,
     required String doctorId,
@@ -644,6 +655,7 @@ class ClinicStore {
     return list;
   }
 
+  // patient upcoming appointment cancel korle slot free kore (approved hole reason mandatory)
   void cancelAppointment(
     String appointmentId,
     String patientId, {
@@ -676,6 +688,7 @@ class ClinicStore {
     return list;
   }
 
+  // doctor pending request approve kore + patient er jonno optional arrival note save kore
   void approveAppointment(
     String appointmentId,
     String doctorId, {
@@ -699,6 +712,7 @@ class ClinicStore {
     _saveAppointmentToFirestore(a);
   }
 
+  // doctor pending request decline korle reason mandatory rakhe ar Firestore update kore
   void rejectAppointment(
     String appointmentId,
     String doctorId, {

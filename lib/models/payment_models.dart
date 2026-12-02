@@ -1,7 +1,11 @@
+////
+// [payment_models.dart] payment method enum (bKash/Nagad/Rocket/Card), status enum ar Firestore e save howa PaymentRecord receipt model
+//
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 // supported payment methods (BD mobile wallets + Visa / Mastercard)
 // `card` rakhlam ager test er compatibility er jonno
+// supported payment gateway gula — BD mobile wallet + debit/credit card
 enum PaymentMethod { bkash, nagad, rocket, visa, mastercard, card }
 
 // checkout screen er logo grid e je 5 ta method dekhabe
@@ -116,6 +120,7 @@ class PaymentRecord {
     );
   }
 
+  // PaymentRecord object k Firestore map e convert kore save korar jonno
   Map<String, dynamic> toFirestore() => {
         'appointmentId': appointmentId,
         'patientId': patientId,

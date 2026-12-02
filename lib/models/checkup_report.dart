@@ -1,3 +1,6 @@
+////
+// [checkup_report.dart] doctor er lekha checkup report model (diagnosis, BP, pulse, temp, weight, clinical notes ar follow-up)
+//
 // Model representing a clinical checkup report written by a doctor for a patient.
 // Patients (and authorized doctors) view these read-only; only a verified doctor
 // who currently holds patient access can create a report.

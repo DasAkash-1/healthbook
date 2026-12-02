@@ -1,3 +1,6 @@
+////
+// [doctor_home_page.dart] doctor portal er 4-tab main shell — Practice Dashboard (KPI + queue), Schedule, Patients ar Profile + PopScope + FloatingIosNavBar
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -105,6 +108,9 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
     _syncEarnings();
   }
 
+  ////
+  // age doctors/appointments/payments load kore tarpor sequential vabe doctor er shared patient records pull kore
+  //
   Future<void> _syncEarnings() async {
     final id = authService.currentUser?.id;
     if (id == null) return;
@@ -472,6 +478,7 @@ class _DashboardTabState extends State<_DashboardTab> {
     );
   }
 
+  // doctor dashboard er cobalt blue Next Appointment hero card
   Widget _nextVisitStadiumPill(Appointment? next) {
     return Container(
       decoration: BoxDecoration(

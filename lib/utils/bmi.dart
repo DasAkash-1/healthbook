@@ -1,3 +1,6 @@
+////
+// [bmi.dart] WHO standard formula diye BMI calculate kore ar height/weight input validate kore
+//
 // Body Mass Index (BMI) calculator and height/weight input validators using WHO adult cutoffs.
 enum BmiCategory { underweight, normal, overweight, obese }
 
@@ -32,6 +35,7 @@ String? validateWeightKg(double? kg) {
 }
 
 // BMI = weight (kg) / height (m)^2, using the WHO adult categories.
+// WHO formula: weight(kg) / height(m)^2 diye BMI ar category (Underweight/Healthy/Overweight/Obese) ber kore
 BmiResult calculateBmi({required double heightCm, required double weightKg}) {
   final heightM = heightCm / 100;
   final value = weightKg / (heightM * heightM);

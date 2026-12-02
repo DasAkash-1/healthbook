@@ -1,3 +1,6 @@
+////
+// [payment_checkout_screen.dart] 4-step consultation checkout — Booking Ticket -> Payment Method (bKash/Nagad/Card) -> Email OTP -> Digital Receipt
+//
 import 'dart:async';
 import 'dart:ui' show FontFeature;
 
@@ -271,6 +274,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
 
   // ---------------- STEP 1: BOOKING TICKET ----------------
 
+  // Step 1: Perforated booking ticket + consultation fee & 2.5% platform service fee breakdown
   Widget _buildBookingStep() {
     final doc = widget.doctor;
     final badgeText = widget.visitType.isNotEmpty ? widget.visitType : doc.specialty;
@@ -461,6 +465,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
 
   // ---------------- STEP 2: PAYMENT METHOD & DETAILS ----------------
 
+  // Step 2: bKash, Nagad, Rocket, Visa, Mastercard selection + masked wallet/card input validation
   Widget _buildPaymentStep() {
     final minsLeft = (_holdSeconds / 60).ceil().clamp(1, 15);
 
@@ -710,6 +715,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
 
   // ---------------- STEP 3: EMAIL OTP PAYMENT VERIFICATION (SHARED PINPUT MODULE) ----------------
 
+  // Step 3: EmailJS 6-digit OTP verification (payment security confirm korar jonno)
   Widget _buildOtpStep() {
     final summary =
         'Payment of ${formatBdt(_total)} via ${_method.label} for ${widget.doctor.name}';
@@ -816,6 +822,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
 
   // ---------------- STEP 4: FINISH ----------------
 
+  // Step 4: Confetti + digital payment receipt (HB-XX txn ID) ar Home/Appointments navigation
   Widget _buildFinishStep() {
     final rec = _receipt!;
     return Padding(

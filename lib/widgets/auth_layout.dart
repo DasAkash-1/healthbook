@@ -1,3 +1,6 @@
+////
+// [auth_layout.dart] Login ar Register screen er shared header shell, input field, role selector tab ar CTA button widget
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +15,7 @@ const Color kAuthBackground = kIndigoSoft;
 const Color kAuthFieldFill = kCanvas;
 const Color kAuthBrand = kIndigoAccent;
 
+// Login ar Register screen er unified cobalt/obsidian top header + rounded white card shell
 class AuthShell extends StatelessWidget {
   final Widget child; // white rounded card er bhitore jabe
   final VoidCallback? onBack; // set korle top-left circular back button dekhabe

@@ -1,3 +1,6 @@
+////
+// [doctor_directory_screen.dart] patient er Specialist Directory — List/Map toggle, search, Sort sheet (Name/Newest/Experience), clipped circle avatars, All/Available/Nearest ar specialty chips
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

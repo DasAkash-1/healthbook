@@ -1,3 +1,6 @@
+////
+// [doctor_schedule_tab.dart] doctor er 7-day slot & fee manager — DatePillStrip + TimeSlotSlider diye slot open/close, custom fee set ar bulk full-day action
+//
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -176,6 +179,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
     }
   }
 
+  // selected din er sob future slot (8am-4pm) ek click e default fee diye open kore
   void _openFullDay() {
     final now = DateTime.now();
     int opened = 0;
@@ -199,6 +203,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
     );
   }
 
+  // selected din er sudhu unbooked open slot gula close kore (booked appointment touch kore na)
   void _closeFreeSlots() {
     final now = DateTime.now();
     int closed = 0;

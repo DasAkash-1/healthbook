@@ -1,3 +1,6 @@
+////
+// [reminder_schedule_store.dart] patient er daily medicine reminder time schedule (1x, 2x, 3x, 4x/day) store kore
+//
 import '../utils/reminder_planner.dart';
 
 class ReminderScheduleException implements Exception {
@@ -48,6 +51,7 @@ class ReminderScheduleStore {
     };
   }
 
+  // patient er custom daily reminder time gula validate kore ascending order e save kore
   void setTimesFor(int timesPerDay, List<int> times) {
     _validateFrequency(timesPerDay);
     if (times.length != timesPerDay) {

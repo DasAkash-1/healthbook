@@ -1,3 +1,6 @@
+////
+// [payment_history_screen.dart] patient ar doctor duijoner jonnoi payment receipt ar refund history screen (total spend / earnings summary soho)
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -206,6 +209,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
         ),
       );
 
+  // ekta payment/refund receipt card — status pill, txn ID, method ar refund reason dekhay
   Widget _receiptCard(PaymentRecord r) {
     final isPaid = r.status == PaymentStatus.paid;
     final isRefunded = r.status == PaymentStatus.refunded;

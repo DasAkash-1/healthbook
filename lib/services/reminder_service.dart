@@ -1,3 +1,6 @@
+////
+// [reminder_service.dart] flutter_local_notifications + timezone diye phone e local medicine alarm schedule kore (notification thekei Taken mark kora jay)
+//
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
@@ -120,6 +123,9 @@ class ReminderService {
   // Plans the patient's reminders again from what the stores hold now, replacing the
   // old ones. Safe to call as often as needed. It never throws, because a problem with
   // reminders must not break the app.
+  ////
+  // patient er active medicine gula theke sob upcoming local notification re-schedule kore
+  //
   Future<void> refreshFor(String patientId) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
 

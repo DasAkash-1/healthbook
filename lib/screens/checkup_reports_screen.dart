@@ -1,3 +1,6 @@
+////
+// [checkup_reports_screen.dart] doctor er checkup diagnosis + vitals (BP, pulse, temp, weight) report list ar notun report create korar bottom sheet
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -172,6 +175,7 @@ class _CreateReportSheetState extends State<_CreateReportSheet> {
     super.dispose();
   }
 
+  // doctor er checkup diagnosis + vitals validate kore save kore ar Firestore sync wait kore
   Future<void> _save() async {
     final pulse = _pulseCtrl.text.trim().isEmpty ? null : int.tryParse(_pulseCtrl.text.trim());
     final temp = _tempCtrl.text.trim().isEmpty ? null : double.tryParse(_tempCtrl.text.trim());

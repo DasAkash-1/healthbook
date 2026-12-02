@@ -1,3 +1,6 @@
+////
+// [my_appointments_screen.dart] patient er Upcoming & Past appointments list — 1-tap Share Records with Doctor button ar Cancel + Automatic Refund flow
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

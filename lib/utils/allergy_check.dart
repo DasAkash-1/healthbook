@@ -1,3 +1,6 @@
+////
+// [allergy_check.dart] doctor prescription likhar age medicine er name patient er allergy list er sathe match kore warning ber kore
+//
 // A medicine that looks like something on the patient's allergy list.
 class AllergyWarning {
   final String medicine;
@@ -46,6 +49,7 @@ List<String> _words(String text) {
 // This is a plain text match. It finds "Penicillin" when the doctor types
 // "Penicillin V", but it cannot know that two different names belong to the same
 // family of medicines. It is a prompt for the doctor, not a safety guarantee.
+// medicine name er word gula patient er allergy list er sathe compare kore conflict khuje ber kore
 List<String> matchingAllergies(String medicineName, String allergies) {
   final medicine = medicineName.trim().toLowerCase();
   if (medicine.isEmpty) return [];

@@ -1,3 +1,6 @@
+////
+// [doctor_notifications_screen.dart] doctor er notifications hub — Pending Booking Requests (Approve/Decline+Refund), Upcoming Patient Reminders ar Cancelled Visits
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 

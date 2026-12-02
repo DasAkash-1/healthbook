@@ -1,3 +1,6 @@
+////
+// [medical_history.dart] patient er medical history model (allergies, conditions, surgeries, blood group, BMI height/weight ar emergency contact)
+//
 // Patient-owned medical background record used for clinical context, allergy checks, and emergency medical card.
 class MedicalHistory {
   final String allergies; // required field; patients write "None" if none exist

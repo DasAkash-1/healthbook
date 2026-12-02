@@ -1,3 +1,6 @@
+////
+// [email_otp_screen.dart] standalone full-screen wrapper ja EmailOtpWidget k modal/push route hishebe dekhay
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 

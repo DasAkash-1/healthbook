@@ -1,4 +1,8 @@
+////
+// [validators.dart] email, password, name, BD phone, DOB, 6-digit OTP, bKash/Nagad wallet ar card input validator gula
+//
 // registration, login, OTP ar payment form validate korar shared helper class
+// sob form screen er common input validation rules (email, password, BD phone, OTP, card)
 class Validators {
   Validators._();
 

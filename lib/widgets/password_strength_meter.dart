@@ -1,3 +1,6 @@
+////
+// [password_strength_meter.dart] password field er niche colored strength bar ar live security tip dekhay
+//
 import 'package:flutter/material.dart';
 
 import '../utils/app_colors.dart';

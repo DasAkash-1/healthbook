@@ -1,3 +1,6 @@
+////
+// [doctor_patients_tab.dart] doctor er patient roster — search, All/Upcoming/Shared filter, Approve, Visit Info smart refresh ar Clinical Records bottom sheet
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -158,6 +161,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     }
   }
 
+  // shared patient er Prescriptions, Checkup Reports, Lab Tests ar Medical History kholar bottom sheet
   void _openRecordsSheet(_PatientRosterItem item) {
     showModalBottomSheet<void>(
       context: context,
@@ -217,6 +221,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
         },
       );
 
+  // access na thakle visit info dekhay + live Refresh Access Status button diye cloud check kore
   void _openVisitInfoSheet(_PatientRosterItem item) {
     final visit = item.nextVisit ?? item.pendingRequest ?? item.latestVisit;
     var checking = false;

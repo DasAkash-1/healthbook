@@ -1,3 +1,6 @@
+////
+// [payment_service.dart] consultation payment checkout (2.5% platform fee, account masking, txn ID), automatic refund ar Firestore `payments/{id}` sync
+//
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -72,6 +75,7 @@ class PaymentService {
     return 'HBK-$p-$code';
   }
 
+  // privacy er jonno phone/card er majhkhaner digit mask kore (jemon 017****5678 ba **** 4242)
   String _mask(PaymentMethod m, String raw) {
     final clean = raw.replaceAll(RegExp(r'[\s-]'), '');
     if (clean.length < 4) return '••••';
@@ -82,6 +86,9 @@ class PaymentService {
   }
 
   // payment process kore receipt return kore (live mode e Firestore `payments` e save hoy)
+  ////
+  // sandbox checkout run kore — 2.5% platform fee jog kore, HB-XX txn ID banay ar Firestore `payments/{id}` e save kore
+  //
   Future<PaymentRecord> processPayment({
     required String appointmentId,
     required String patientId,
@@ -128,6 +135,7 @@ class PaymentService {
   }
 
   // temp checkout ref ke final Appointment ID er sathe bind kore
+  // booking confirm howar por temp pending ref replace kore real appointmentId bind kore
   Future<void> bindAppointmentId(String tempRef, String realApptId) async {
     final record = _byAppointmentId.remove(tempRef);
     if (record == null) return;

@@ -1,3 +1,6 @@
+////
+// [doctor_access_screen.dart] patient er privacy control screen — approved doctor der medical records access ON/OFF kore (Firestore arrayUnion/arrayRemove)
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -34,6 +37,7 @@ class _DoctorAccessScreenState extends State<DoctorAccessScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  // switch toggle korle atomic arrayUnion/arrayRemove diye doctor er record access ON/OFF kore
   Future<void> _toggle(String doctorId, bool grant) async {
     try {
       if (grant) {

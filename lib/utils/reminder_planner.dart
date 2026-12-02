@@ -1,3 +1,6 @@
+////
+// [reminder_planner.dart] active medication gula theke next koyekdin er exact notification schedule ar missed-dose alert plan banay
+//
 import '../models/app_models.dart';
 import '../models/prescription_models.dart';
 import 'dose_schedule.dart';
@@ -68,6 +71,7 @@ List<int> _timesForFrequency(
 
 // Computes upcoming medicine and approved-appointment reminders starting from [now].
 // Medicines due at the exact same timestamp are combined into one notification.
+// ekoi time e thaka medicine gula group kore next koyekdin er exact notification schedule banay
 List<PlannedReminder> planReminders({
   required DateTime now,
   required List<Medication> medications,

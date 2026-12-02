@@ -1,3 +1,6 @@
+////
+// [chamber_map.dart] flutter_map + CARTO tile layer, iOS blue UserLocationDot, DoctorMapPin, ChamberMapPreview, full-screen map viewer ar Google Maps geo: directions
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -60,6 +63,9 @@ Widget mapZoomControls(MapController ctrl) {
 ////
 ////
 // exact red pin shoho Google Maps khule (off-road ba emulator e o error dey na)
+////
+// native geo: URI diye direct Google Maps open kore turn-by-turn directions dekhay
+//
 Future<void> openChamberDirections(BuildContext ctx, {required LatLng point, String? label}) async {
   final lat = point.latitude.toStringAsFixed(6);
   final lng = point.longitude.toStringAsFixed(6);
@@ -83,6 +89,7 @@ Future<void> openChamberDirections(BuildContext ctx, {required LatLng point, Str
 }
 
 // iOS / Google Maps standard blue beacon marker (translucent accuracy halo + white ring + blue dot)
+// iOS/Google Maps style blue pulsing user location beacon dot
 class UserLocationDot extends StatelessWidget {
   const UserLocationDot({super.key});
 
@@ -124,6 +131,7 @@ class UserLocationDot extends StatelessWidget {
 }
 
 // doctor avatar ba location icon wala custom map pin
+// map er upor doctor er photo-bubble pin (selected hole cobalt blue glow kore)
 class DoctorMapPin extends StatelessWidget {
   final String name;
   final String? photoPath;

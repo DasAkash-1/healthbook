@@ -1,3 +1,6 @@
+////
+// [chamber_picker_screen.dart] interactive Photon place search + tap-to-pin map screen (doctor chamber ar patient home/search location pick korar jonno)
+//
 import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -58,6 +61,7 @@ class _ChamberLocationPickerScreenState extends State<ChamberLocationPickerScree
   }
 
   // type korle 380ms pore Photon API te real hospital/clinic search kore
+  // 400ms debounce diye Photon place search call kore jate protita keystroke e API spam na hoy
   void _onSearch(String text) {
     _debounce?.cancel();
     if (text.trim().length < 2) {
@@ -84,6 +88,7 @@ class _ChamberLocationPickerScreenState extends State<ChamberLocationPickerScree
   }
 
   // map e tap korle pin boshay + reverse geocode kore address ber kore
+  // map e tap korle pin move kore ar reverse geocoding diye address text auto-fill kore
   Future<void> _tapMap(LatLng pt) async {
     FocusScope.of(context).unfocus();
     setState(() { _picked = pt; _results = const []; _loadingAddr = true; });

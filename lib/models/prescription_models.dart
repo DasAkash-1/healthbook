@@ -1,6 +1,10 @@
+////
+// [prescription_models.dart] prescription er model gula — Medication, RecommendedTest, PrescriptionRecord, PrescriptionVersion (audit log) ar DoseLog
+//
 // Data models for prescriptions, medications, recommended tests, audit history, and dose logs.
 
 // A single prescribed medicine belonging to a PrescriptionRecord.
+// ekta prescribed medicine er details (name, dose, koybar/day, remaining doses)
 class Medication {
   final String id;
   final String name;
@@ -38,6 +42,7 @@ class Medication {
 }
 
 // A lab/diagnostic test recommended by a doctor, along with any uploaded result file.
+// doctor er recommend kora lab test + patient er uploaded result file metadata
 class RecommendedTest {
   final String id;
   final String name;
@@ -87,6 +92,7 @@ class RecommendedTest {
 
 // Represents either a doctor-issued prescription (with medications & tests)
 // or a patient-uploaded external prescription PDF ([isExternal] == true).
+// ekta full prescription (doctor likha meds/tests othoba patient er uploaded external PDF)
 class PrescriptionRecord {
   final String id;
   final String patientId;
@@ -115,6 +121,7 @@ class PrescriptionRecord {
 
 // Audit entry recorded whenever a verified doctor creates, updates, or removes
 // prescription items. Patient dose logs are intentionally excluded from this list.
+// audit history entry — kon doctor kokhon kon medicine add/edit/remove korse
 class PrescriptionVersion {
   final int number;
   final DateTime at;
@@ -132,6 +139,7 @@ class PrescriptionVersion {
 // Records a single dose event logged by the patient as taken or missed.
 // [scheduledFor] is the dose time it was recorded for (for example 14:00 today), so the
 // same dose cannot be recorded twice. It is null for older logs without a dose time.
+// patient ekta scheduled dose nise naki skip korse tar timestamp log
 class DoseLog {
   final String medicationId;
   final DateTime at;

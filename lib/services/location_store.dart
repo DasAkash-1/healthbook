@@ -1,3 +1,6 @@
+////
+// [location_store.dart] user er home pin ar temporary search pin memory te dhore rakhe + Haversine formula diye nearest doctor distance ber kore
+//
 import 'package:latlong2/latlong.dart' hide Path;
 
 import '../models/app_models.dart';
@@ -48,6 +51,7 @@ LatLng chamberLatLngFor(Doctor doc) {
 }
 
 // user ar doctor er chamber er distance km e ber kore (Haversine formula)
+// latlong2 er Haversine formula diye user pin ar doctor chamber er exact distance (km) ber kore
 double distanceKm(LatLng user, Doctor doc) =>
     _dist.as(LengthUnit.Meter, user, chamberLatLngFor(doc)) / 1000.0;
 
@@ -56,10 +60,12 @@ String formatDistance(double km) =>
     km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(1)} km';
 
 // sob doctor k shortest distance onujayi sort kore dey
+// sobar cheye kacher doctor k upore rekhe list sort kore
 List<Doctor> sortByNearest(List<Doctor> docs, LatLng user) =>
     [...docs]..sort((a, b) => distanceKm(user, a).compareTo(distanceKm(user, b)));
 
 // user er saved profile location + custom search location screen change holeo dhore rakhe
+// app jure user er saved home pin ar temporary search pin persistent rakhe
 class LocationStore {
   String? _userId;
   LatLng? _profilePoint;

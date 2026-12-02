@@ -1,3 +1,6 @@
+////
+// [checkup_report_store.dart] doctor er checkup report store — vital sign range validation (pulse/temp/weight) ar access control check kore
+//
 import '../models/checkup_report.dart';
 import 'clinic_store.dart';
 import 'prescription_store.dart';
@@ -64,6 +67,9 @@ class CheckupReportStore {
     return List.unmodifiable(list);
   }
 
+  ////
+  // verified + authorized doctor check kore ar vital sign bounds (pulse/temp/weight) validate kore report save kore
+  //
   CheckupReport createReport({
     required String patientId,
     required String doctorId,

@@ -1,3 +1,6 @@
+////
+// [login_screen.dart] email/password login, forgot password Email OTP reset flow ar demo quick-login button
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -51,6 +54,9 @@ class _LoginScreenState extends State<LoginScreen> {
   void _toast(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
+  ////
+  // email/password validate kore login kore; email unverified hole OTP screen e pathay, success hole Home/DoctorHome k root banay
+  //
   Future<void> _login() async {
     final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
@@ -95,6 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // Forgot password: live Firebase e reset link pathabe, demo mode e OTP verify kore new password set korbe
+  // forgot password flow — email input -> EmailJS OTP verify -> notun password reset
   Future<void> _openForgotPassword() async {
     final resetEmailCtrl = TextEditingController(text: _emailCtrl.text.trim());
     final pickedEmail = await showDialog<String>(

@@ -1,3 +1,6 @@
+////
+// [photo_picker_helper.dart] free Firebase Spark tier er jonno dart:ui diye image downscale (< 220 KB) kore Base64 data URI banay (no Firebase Storage needed)
+//
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -23,6 +26,9 @@ Future<Uint8List?> _downscalePng(Uint8List raw, int targetWidth) async {
 }
 
 // phone gallery theke profile picture pick kore Firestore-ready data URI return kore
+////
+// gallery theke photo pick kore dart:ui diye 220px->150px->110px resize kore <220KB base64 banay
+//
 Future<String?> pickProfilePhoto(BuildContext context) async {
   try {
     final result = await FilePicker.platform.pickFiles(

@@ -1,3 +1,6 @@
+////
+// [register_screen.dart] multi-step Patient & Doctor registration (photo, DOB, specialty/BMDC or medical history, password strength meter, Email OTP verify)
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -121,6 +124,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _verifyOtpAndRegister();
   }
 
+  ////
+  // registration form sesh hole EmailJS OTP verify koray, tarpor AuthService.register() diye account create kore
+  //
   Future<void> _verifyOtpAndRegister() async {
     final ok = await Navigator.push<bool>(
       context,

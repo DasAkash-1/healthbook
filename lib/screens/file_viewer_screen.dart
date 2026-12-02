@@ -1,3 +1,6 @@
+////
+// [file_viewer_screen.dart] uploaded image (prescription/lab report) zoom kore dekhar in-app InteractiveViewer screen
+//
 import 'dart:io';
 
 import 'package:flutter/material.dart';

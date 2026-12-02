@@ -1,3 +1,6 @@
+////
+// [email_otp_service.dart] 6-digit Email OTP engine — Random.secure code, salted SHA-256 hash Firestore `email_otps` e save, ar EmailJS REST API diye email pathay
+//
 import 'dart:convert';
 import 'dart:math';
 
@@ -93,6 +96,7 @@ class InMemoryOtpStorage implements OtpStorage {
   }
 }
 
+// live Firebase mode e `email_otps/{docKey}` collection e hashed OTP read/write/verify kore
 class FirestoreOtpStorage implements OtpStorage {
   final FirebaseFirestore? _firestoreOverride;
   final InMemoryOtpStorage _fallback = InMemoryOtpStorage();
@@ -198,6 +202,9 @@ abstract class ContextualOtpTransport implements OtpEmailTransport {
 }
 
 // EmailJS REST API diye free plan ei real OTP email pathabe (signup + payment + reset sob kaje!)
+////
+// Firebase Spark plan e Cloud Functions charai direct EmailJS REST API diye 6-digit OTP email pathay
+//
 class EmailJsOtpTransport implements ContextualOtpTransport {
   final String serviceId;
   final String templateId;
@@ -359,10 +366,14 @@ class EmailOtpService {
   String _newCode() => (100000 + _random.nextInt(900000)).toString();
   String _newSalt() =>
       base64UrlEncode(List<int>.generate(16, (_) => _random.nextInt(256)));
+  // raw OTP kokhono Firestore e rakhe na — email + purpose + random salt + code er SHA-256 hash banay
   String _hash(String email, String purpose, String code, String salt) =>
       sha256.convert(utf8.encode('${_norm(email)}:$purpose:$salt:$code')).toString();
 
   // 6-digit OTP generate kore SHA-256 hash save kore ar email pathay
+  ////
+  // 60s resend cooldown check kore, secure 6-digit code + salt hash save kore ar EmailJS diye inbox e pathay
+  //
   Future<OtpSendResult> sendOtp({
     required String email,
     String recipientName = '',
@@ -425,6 +436,9 @@ class EmailOtpService {
   }
 
   // user er 6-digit OTP check kore (single-use + expiry + max 5 attempts check)
+  ////
+  // OTP expiry (5 min), max 5 attempts ar salted SHA-256 hash match check kore verify kore
+  //
   Future<void> verifyOtp({
     required String email,
     required String code,

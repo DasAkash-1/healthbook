@@ -1,3 +1,6 @@
+////
+// [medical_history_store.dart] patient er medical history store — sudhu patient edit korte parbe, authorized doctor read korte parbe
+//
 import '../models/medical_history.dart';
 import 'prescription_store.dart';
 
@@ -39,6 +42,7 @@ class MedicalHistoryStore {
     return _records[patientId];
   }
 
+  // sudhu patient nijere medical history save korte parbe (allergies field blank rakha jabe na)
   void save({
     required String patientId,
     required String editorId,

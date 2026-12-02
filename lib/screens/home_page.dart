@@ -1,3 +1,6 @@
+////
+// [home_page.dart] patient portal er 4-tab main shell — Home dashboard, Health Records, Visits (MyAppointmentsScreen) ar Profile + PopScope + FloatingIosNavBar
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +51,9 @@ class _HomePageState extends State<HomePage> {
     _sync();
   }
 
+  ////
+  // patient login ba pull-to-refresh korle doctors, appointments, clinical records ar payments ek sathe sync kore
+  //
   Future<void> _sync() async {
     final u = authService.currentUser;
     if (u == null) return;
@@ -94,6 +100,7 @@ class _HomePageState extends State<HomePage> {
 
   // ---------------- HOME TAB (BALANCED, CLEAN, UNIFIED WITH DOCTOR DASHBOARD) ----------------
 
+  // Tab 0: Patient Home — greeting, upcoming visit hero card, pastel bento shortcuts ar Top Doctors carousel
   Widget _homeTab() {
     final user = authService.currentUser;
     final pid = user?.id ?? '';
@@ -698,6 +705,7 @@ class _HomePageState extends State<HomePage> {
 
   // ---------------- HEALTH RECORDS TAB (ORANGE - WHITE + UNIFIED PAGE TITLE) ----------------
 
+  // Tab 1: Health Records — Prescriptions, Lab Tests, Checkup Reports, BMI ar Medical History access
   Widget _recordsTab() {
     final pid = authService.currentUser?.id ?? '';
     final meds = prescriptionStore.medicationsFor(pid).length;
@@ -979,6 +987,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  // Tab 3: Patient Profile — VerifiedProfilePill, Emergency Medical ID card, settings ar Log Out
   Widget _profileTab() {
     final user = authService.currentUser;
     if (user == null) return const SizedBox.shrink();

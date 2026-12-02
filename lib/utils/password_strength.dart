@@ -1,3 +1,6 @@
+////
+// [password_strength.dart] registration/password reset e live password strength score, common password check ar suggestion ber kore
+//
 // Password strength evaluator used by PasswordStrengthMeter during sign-up.
 enum PasswordStrength { empty, weak, fair, good, strong }
 
@@ -146,6 +149,7 @@ int _lengthPoints(int length) {
 // repeated characters, runs like 1234, and passwords built from the person's own
 // email name are marked down. Passing this check does not make a password safe to
 // reuse on other sites.
+// length, character mix, common word ar keyboard sequence check kore 0-4 password strength score dey
 PasswordStrengthResult checkPasswordStrength(String password, {String email = ''}) {
   if (password.isEmpty) {
     return const PasswordStrengthResult(

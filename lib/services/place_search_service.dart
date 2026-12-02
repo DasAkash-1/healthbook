@@ -1,3 +1,6 @@
+////
+// [place_search_service.dart] free OpenStreetMap Photon API (photon.komoot.io) diye Sylhet-biased place search ar tap-to-address reverse geocoding kore
+//
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' hide Path;
@@ -20,6 +23,7 @@ class PlaceSearchService {
   static const _headers = {'User-Agent': 'app.healthbook.sylhet'};
 
   // Sylhet bias diye real hospital, clinic ba area search kore
+  // free Photon OpenStreetMap API diye Sylhet-biased location suggestion ane
   static Future<List<PlaceResult>> search(String query, {LatLng? bias}) async {
     final q = query.trim();
     if (q.length < 2) return const [];

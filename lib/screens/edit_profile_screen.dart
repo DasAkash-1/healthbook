@@ -1,3 +1,6 @@
+////
+// [edit_profile_screen.dart] patient ar doctor profile edit screen — photo downscale upload, home/chamber map pin picker, vitals, qualifications ar bio update
+//
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -218,6 +221,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   // sob update AuthService + Firestore (ar patient er medical history) e save kore
+  ////
+  // edited profile, photo, home/chamber map pin ar patient vitals/medical history Firestore e save kore
+  //
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);

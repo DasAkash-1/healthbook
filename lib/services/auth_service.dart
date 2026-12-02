@@ -1,3 +1,6 @@
+////
+// [auth_service.dart] authentication service — FirebaseAuthService ar demo FakeAuthService (register, login, persistent restoreSession, profile update, logout)
+//
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_core/firebase_core.dart';
@@ -19,6 +22,7 @@ const String kDemoPassword = 'Demo1234';
 const String kDemoPatientEmail = 'demo.patient@healthbook.test';
 const String kDemoDoctorEmail = 'demo.doctor@healthbook.test';
 
+// registration ar edit profile er somoy form theke pathano sob user/doctor field ek sathe rakhe
 class UserProfile {
   final String name;
   final String phone;
@@ -83,6 +87,7 @@ class EmailNotVerifiedException extends AuthException {
   }) : super('Please verify your email with the 6-digit OTP code first.');
 }
 
+// common interface — live FirebaseAuthService ar offline FakeAuthService duitai eta implement kore
 abstract class AuthService {
   AppUser? get currentUser;
 
@@ -98,6 +103,7 @@ abstract class AuthService {
 
   Future<AppUser> login({required String email, required String password});
 
+  // current password re-authenticate kore tarpor notun password update kore
   Future<void> changePassword({
     required String email,
     required String currentPassword,
@@ -105,11 +111,15 @@ abstract class AuthService {
   });
 
   // forgot password flow: demo mode e OTP verify kore newPassword set korbe, live e Firebase email pathabe
+  // Firebase Auth password reset email link pathay
   Future<void> resetPassword({
     required String email,
     String? newPassword,
   });
 
+  ////
+  // users/{uid}, doctors/{uid} (doctor hole) ar patient_records/appointments (patient hole) ek sathe sync kore
+  //
   Future<void> updateProfile({
     required String email,
     required UserProfile profile,
@@ -126,6 +136,7 @@ class _Account {
 
 // ---------------- DEMO / TEST AUTH SERVICE (IN-MEMORY) ----------------
 
+// kUseDemoMode = true hole ba unit test e local memory te login/register handle kore
 class FakeAuthService implements AuthService {
   final Map<String, _Account> _accounts = {};
   AppUser? _current;
@@ -135,6 +146,7 @@ class FakeAuthService implements AuthService {
   }
 
   // demo patient ar demo doctor age thekei ready kore rakhlam
+  // demo mode er jonno ready-made patient, doctor, appointment ar prescription data preload kore
   void _seedDemoAccounts() {
     const patientId = kDemoPatientEmail;
     const doctorId = kDemoDoctorEmail;
@@ -441,6 +453,9 @@ class FakeAuthService implements AuthService {
 
 // ---------------- LIVE FIREBASE + FIRESTORE AUTH SERVICE ----------------
 
+////
+// live Firebase Auth + Firestore implementation — real user accounts & persistent login handle kore
+//
 class FirebaseAuthService implements AuthService {
   fb.FirebaseAuth get _auth => fb.FirebaseAuth.instance;
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -815,6 +830,7 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
+  // Firebase error code gula k user-friendly readable message e convert kore
   String _message(fb.FirebaseAuthException e) {
     switch (e.code) {
       case 'email-already-in-use':

@@ -1,3 +1,6 @@
+////
+// [test_results_screen.dart] doctor recommended lab tests list — patient test report PDF/image upload kore, patient & authorized doctor duijonei view korte pare
+//
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -45,6 +48,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
   void _toast(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
+  // patient recommended lab test er result PDF/image attach kore status "Uploaded" kore
   Future<void> _uploadResult(RecommendedTest test) async {
     try {
       final res = await FilePicker.platform.pickFiles(

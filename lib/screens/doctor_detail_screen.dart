@@ -1,3 +1,6 @@
+////
+// [doctor_detail_screen.dart] doctor er full profile, chamber map preview, Visit Type, DatePillStrip, TimeSlotSlider, auto record-share toggle ar 4-step payment checkout launch
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -670,6 +673,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
   }
 
   // Split Hero Row: Crisp white identity & fee on left, concentric framed portrait on right
+  // doctor detail er top blue card — kMint verified specialty pill, qualifications, fee ar portrait
   Widget _heroDoctorHeader(Doctor doc, double fee, bool verified) {
     final quals = doc.qualifications.isNotEmpty
         ? doc.qualifications.join(', ')
@@ -779,6 +783,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
   }
 
   // Flat dark frosted-glass stat tile (Experience · Rating · Patients) inside the blue upper card
+  // blue header er niche 3 ta dark frosted-glass stat tile (Experience, Rating, Patients)
   Widget _glassStatBox({
     required IconData icon,
     required Color iconColor,

@@ -1,3 +1,6 @@
+////
+// [main.dart] app er main entry point — Firebase init, startup session restore ar 3-slide onboarding (IntroScreen)
+//
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +18,9 @@ import 'theme/app_theme.dart';
 import 'utils/app_colors.dart';
 import 'widgets/app_ui.dart';
 
+////
+// app start hole age Flutter engine ar Firebase initialize kore, tarpor MyApp run kore
+//
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // demo mode e firebase fail holeo app jate smooth chole tai try-catch dilam
@@ -70,6 +76,7 @@ class MyApp extends StatelessWidget {
 }
 
 // Clean 3-screen onboarding using pre-rendered static visuals (no top logo, spacious iOS feel)
+// 3-slide onboarding screen — prothom bar app open korle dekhay
 class IntroScreen extends StatefulWidget {
   const IntroScreen({super.key});
 
@@ -240,6 +247,7 @@ class _IntroScreenState extends State<IntroScreen> {
   }
 }
 
+// ekta onboarding slide er image, title ar subtitle layout
 class _OnboardSlide extends StatelessWidget {
   final String imagePath;
   final String title;
@@ -286,6 +294,7 @@ class _OnboardSlide extends StatelessWidget {
       );
 }
 
+// onboarding slide er niche active cobalt pill indicator dot
 class _PillDots extends StatelessWidget {
   final int count;
   final int active;

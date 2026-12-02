@@ -1,3 +1,6 @@
+////
+// [open_file_helper.dart] uploaded image hole in-app FileViewerScreen e khule, ar PDF hole phone er native viewer (open_filex) e khule
+//
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -15,6 +18,7 @@ const String _missingFileMessage =
 //
 // TODO(backend): files will live in cloud storage. Download the file (or open its link)
 // here instead of reading a path on this phone.
+// file extension dekhe image hole in-app viewer e ar PDF hole native app (open_filex) e open kore
 Future<void> openUploadedFile(
   BuildContext context, {
   required String title,

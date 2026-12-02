@@ -1,3 +1,6 @@
+////
+// [feature_screen.dart] simple placeholder/feature wrapper screen
+//
 import 'package:flutter/material.dart';
 import '../widgets/app_ui.dart';
 

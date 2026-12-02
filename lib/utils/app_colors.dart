@@ -1,3 +1,6 @@
+////
+// [app_colors.dart] puro app er central color palette — Cobalt Blue, Obsidian Glass, Pastel Bento cards ar semantic status color
+//
 import 'package:flutter/material.dart';
 
 // Healthbook Color System — Cobalt Blue · Crisp White · Obsidian Slate · Tonal Pastel Cards + Liquid Glass

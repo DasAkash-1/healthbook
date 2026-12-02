@@ -1,3 +1,6 @@
+////
+// [clinical_sync_service.dart] patient er sob clinical data (history, prescription, dose log, checkup report, authorizedDoctors) Firestore `patient_records/{uid}` e sync kore
+//
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -203,6 +206,9 @@ class ClinicalSyncService {
 
   // ---------- Firestore Writes (returns null on success, error msg on failure) ----------
 
+  ////
+  // patient_records/{pid} doc e safe merge write kore; permission/network error hole UI te dekhanor jonno error text return kore
+  //
   Future<String?> _merge(String pid, Map<String, dynamic> fields) async {
     if (!_canSync || pid.isEmpty) return null;
     final u = authService.currentUser;
@@ -231,6 +237,7 @@ class ClinicalSyncService {
     }
   }
 
+  // medical history patient_records e save kore ar patient nije edit korle users/{uid} e o mirror kore
   Future<String?> syncMedicalHistory(String pid) async {
     final h = medicalHistoryStore.rawHistoryFor(pid);
     if (!_canSync || h == null) return null;
@@ -295,6 +302,9 @@ class ClinicalSyncService {
 
   // ---------- Firestore Reads & Hydration ----------
 
+  ////
+  // Firestore doc theke pawa map gula sob local store (prescription, history, checkup, reminder) e load kore
+  //
   void _hydrate(String pid, Map<String, dynamic> d, {required bool loadReminders}) {
     final name = (d['patientName'] as String? ?? '').trim();
     if (name.isNotEmpty) _names[pid] = name;

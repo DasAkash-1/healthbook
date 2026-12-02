@@ -1,3 +1,6 @@
+////
+// [prescriptions_screen.dart] active medications screen — patient daily dose (Taken/Skipped/Undo) log kore + external PDF upload kore; doctor notun prescription/med add, edit, remove kore
+//
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
@@ -74,6 +77,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   void _toast(String msg) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
+  // patient er daily medicine alarm time (1x-4x/day) customize korar dialog
   Future<void> _openReminderDialog() async {
     int freq = 2;
     List<int> draft = List<int>.from(reminderScheduleStore.timesFor(freq));
@@ -159,6 +163,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
     );
   }
 
+  // bairer clinic er prescription PDF/image pick kore external prescription list e save kore
   Future<void> _uploadExternal() async {
     try {
       final res = await FilePicker.platform.pickFiles(
@@ -244,6 +249,9 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
   }
 
   // The patient's part of a medicine card: what is due now, what was taken, what was missed.
+  ////
+  // ajker scheduled dose status dekhay — due hole Taken/Skip button, 5 min er moddhe Undo button dey
+  //
   Widget _dosePanel(PrescribedMedicationEntry e) {
     final m = e.medication;
     if (m.remainingDoses <= 0) {

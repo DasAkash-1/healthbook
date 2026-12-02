@@ -1,3 +1,6 @@
+////
+// [dose_schedule.dart] pure dose timing logic — 30 min early window, 60 min grace period, 5 min undo window ar missed dose count calculate kore
+//
 import 'dart:convert';
 
 import '../models/prescription_models.dart';
@@ -47,6 +50,7 @@ DoseSlot _slotFor(DateTime time, DateTime now, List<DoseLog> logs) {
 // [timesOfDay] are minutes after midnight, and [logs] must only hold logs of this medicine.
 // Slots before [prescribedAt] are left out, so a medicine prescribed at 3 pm does not
 // show a missed 9 am dose.
+// ajker protita scheduled dose er status (upcoming/open/taken/skipped/missed) calculate kore
 List<DoseSlot> todaysDoseSlots({
   required DateTime now,
   required List<int> timesOfDay,

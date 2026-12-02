@@ -1,3 +1,6 @@
+////
+// [medication_form_screen.dart] single medication add ba edit korar form (name, dose, times/day, doses left, instructions) + allergy check + cloud sync
+//
 import 'package:flutter/material.dart';
 
 import '../models/prescription_models.dart';
@@ -44,6 +47,9 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
     super.dispose();
   }
 
+  ////
+  // single medicine add/edit -> allergy conflict check -> Firestore sync complete hole pop kore
+  //
   Future<void> _save() async {
     final rem = int.tryParse(_rem.text.trim());
     if (rem == null) {

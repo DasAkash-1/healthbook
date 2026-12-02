@@ -1,3 +1,6 @@
+////
+// [formatters.dart] date, slot, BDT taka (৳), OTP countdown, email masking ar doctor name ("Dr." prefix, first name, A-Z sort key) helper
+//
 import '../models/app_models.dart';
 
 // date ar time slot sundor kore format korar jonno helper gula

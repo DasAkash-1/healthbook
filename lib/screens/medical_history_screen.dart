@@ -1,3 +1,6 @@
+////
+// [medical_history_screen.dart] patient nijere medical history edit kore; doctor er jonno clean Patient Clinical Info overview (BMI, blood group, allergies, emergency contact) dekhay
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -62,6 +65,7 @@ class _MedicalHistoryScreenState extends State<MedicalHistoryScreen> {
     super.dispose();
   }
 
+  // patient er edited medical history save kore (existing blood group, emergency contact ar BMI preserve rekhe)
   Future<void> _save() async {
     setState(() => _saving = true);
     try {

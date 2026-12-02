@@ -1,3 +1,6 @@
+////
+// [prescription_store.dart] in-memory prescription, medication, recommended test, doctor access permission, version history ar dose log store
+//
 import '../models/app_models.dart';
 import '../models/prescription_models.dart';
 import '../utils/dose_schedule.dart';
@@ -107,6 +110,7 @@ class PrescriptionStore {
 
   // ---------- Access (patient) ----------
 
+  // je doctor der sathe patient er approved appointment ache sudhu taderi access list e dekhay
   List<String> eligibleDoctorIds(String patientId) {
     return _clinic
         .appointmentsForPatient(patientId)
@@ -120,6 +124,7 @@ class PrescriptionStore {
     return _access[patientId]?.contains(doctorId) ?? false;
   }
 
+  // patient approved doctor k medical records & prescription access dey
   void grantAccess(String patientId, String doctorId) {
     if (!eligibleDoctorIds(patientId).contains(doctorId)) {
       throw PrescriptionException(
@@ -141,6 +146,7 @@ class PrescriptionStore {
     _access[patientId]?.remove(doctorId);
   }
 
+  // patient je kono somoy doctor er access cancel korte pare
   void revokeAccess(String patientId, String doctorId) {
     _access[patientId]?.remove(doctorId);
     _notifyChanged(patientId);
@@ -226,6 +232,9 @@ class PrescriptionStore {
 
   // ---------- Doctor changes (verified, with access) ----------
 
+  ////
+  // doctor prescription edit korar age verify kore: (1) doctor verified kina, (2) patient access dise kina
+  //
   void _requireDoctorEditAccess(String patientId, String doctorId) {
     if (!_clinic.isVerified(doctorId)) {
       throw PrescriptionException('Only verified doctors can change prescriptions.');
@@ -270,6 +279,9 @@ class PrescriptionStore {
     }
   }
 
+  ////
+  // doctor ek sathe multiple medicine + recommended lab test diye notun prescription banay ar version log kore
+  //
   PrescriptionRecord createPrescription({
     required String patientId,
     required String doctorId,
@@ -367,6 +379,7 @@ class PrescriptionStore {
     return med;
   }
 
+  // existing medicine er name/dose/frequency/remainingDoses update kore ar change history te log kore
   void updateMedication({
     required String patientId,
     required String doctorId,
@@ -404,6 +417,7 @@ class PrescriptionStore {
     _notifyChanged(patientId);
   }
 
+  // medicine delete kore ar audit history te "Removed ..." entry add kore
   void removeMedication({
     required String patientId,
     required String doctorId,
@@ -539,6 +553,9 @@ class PrescriptionStore {
     return logs.any((l) => l.medicationId == medicationId && l.scheduledFor == slot);
   }
 
+  ////
+  // due time window er moddhe patient dose Taken/Skipped mark korle log save kore ar remainingDoses komay
+  //
   void logDoseForSlot({
     required String patientId,
     required String medicationId,
@@ -561,6 +578,7 @@ class PrescriptionStore {
     );
   }
 
+  // bhul kore Taken/Skipped chaple 5 minute undo window er moddhe undo kore dose ferot dey
   void undoDoseForSlot({
     required String patientId,
     required String medicationId,

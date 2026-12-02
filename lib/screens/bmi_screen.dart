@@ -1,3 +1,6 @@
+////
+// [bmi_screen.dart] interactive WHO BMI calculator, height/weight slider + Emergency Medical ID (blood group & 1-tap emergency call)
+//
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,6 +72,7 @@ class _BmiScreenState extends State<BmiScreen> {
     });
   }
 
+  // calculated height/weight BMI patient er medical history te save kore Firestore e sync kore
   Future<void> _saveBmi() async {
     final h = double.tryParse(_heightCtrl.text.trim());
     final w = double.tryParse(_weightCtrl.text.trim());

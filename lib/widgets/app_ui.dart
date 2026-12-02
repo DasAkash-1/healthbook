@@ -1,3 +1,6 @@
+////
+// [app_ui.dart] shared UI component library — GlassSurface, obsidian helpers, FloatingIosNavBar, SegmentedPillBar, DatePillStrip, TimeSlotSlider, ProfileAvatar, VerifiedProfilePill, TintedBentoCard
+//
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
@@ -187,6 +190,7 @@ class GlassSurface extends StatelessWidget {
 
 // Unified iOS 7-Day Date Pill Strip (solid Electric Blue capsule + white circle on active day)
 // Used identically in both Patient booking & Doctor schedule screens
+// 7-day horizontal date pill selector — Patient booking ar Doctor schedule duita tei shared
 class DatePillStrip extends StatelessWidget {
   final List<DateTime> days;
   final DateTime selectedDay;
@@ -378,6 +382,7 @@ class TimeSlotItem {
 
 // Interactive iOS Time Slot Slider:
 // Stepped "<  09:00 AM  >" readout + smooth horizontal scrollable pill slider with tactile tick bar
+// smooth horizontal 20-minute time slot slider — prev/next arrow ar active blue pill soho
 class TimeSlotSlider extends StatefulWidget {
   final List<TimeSlotItem> items;
   final int selectedIndex;
@@ -1352,6 +1357,7 @@ class GlassArrowBadge extends StatelessWidget {
 // Patient Quick Access ar Doctor Practice Overview duitar jonno unified tinted glass bento card
 enum BentoPalette { cobalt, lavender, sky, peach, mint }
 
+// pastel gradient bento card — Home ar Health Records er quick-access box gular jonno
 class TintedBentoCard extends StatelessWidget {
   final String value;
   final String unit;
