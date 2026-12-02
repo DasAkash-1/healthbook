@@ -12,66 +12,35 @@ import 'medical_history_store.dart';
 import 'prescription_store.dart';
 import 'reminder_schedule_store.dart';
 
-// Unified Firestore persistence service for all patient clinical data:
-//   Collection: patient_records/{patientId}
-//   Fields:
-//     - patientId, patientName
-//     - authorizedDoctors (List<String>) -> powers Firestore security rules & doctor shared-patient queries
-//     - medicalHistory (Map)             -> also mirrored to users/{patientId}.medicalHistory
-//     - prescriptions (List<Map>)        -> doctor prescriptions, medications, recommended tests & external PDFs
-//     - prescriptionHistory (List<Map>)  -> version audit log
-//     - doseLogs (List<Map>)             -> patient taken/skipped dose logs with scheduledFor
-//     - checkupReports (List<Map>)       -> doctor-authored checkup reports
-//     - reminderTimes (Map<String, List<int>>) -> patient custom daily reminder schedules
+// patient er sob clinical data (BMI, history, prescription, dose, report, reminder)
+// Firestore er `patient_records/{patientId}` doc e sync kore rakhe
 class ClinicalSyncService {
-  static const String _collection = 'patient_records';
+  static const _col = 'patient_records';
+  bool _ready = false;
+  final Map<String, String> _names = {};
 
-  bool _hooksInitialized = false;
-  final Map<String, String> _patientNames = {};
-
-  bool get _canUseFirestore => !kUseDemoMode && Firebase.apps.isNotEmpty;
+  bool get _canSync => !kUseDemoMode && Firebase.apps.isNotEmpty;
   FirebaseFirestore get _db => FirebaseFirestore.instance;
 
-  String? patientNameFor(String patientId) => _patientNames[patientId];
+  String? patientNameFor(String patientId) => _names[patientId];
 
-  // Binds automatic Firestore persistence hooks onto the app-wide singletons.
+  // store gula te change holei auto Firestore e save korar hook set kore
   void initHooks() {
-    if (_hooksInitialized) return;
-    _hooksInitialized = true;
-
-    prescriptionStore.onChanged = (patientId) {
-      syncPrescriptionData(patientId);
-    };
-    medicalHistoryStore.onChanged = (patientId) {
-      syncMedicalHistory(patientId);
-    };
-    checkupReportStore.onChanged = (patientId) {
-      syncCheckupReports(patientId);
-    };
+    if (_ready) return;
+    _ready = true;
+    prescriptionStore.onChanged = syncPrescriptionData;
+    medicalHistoryStore.onChanged = syncMedicalHistory;
+    checkupReportStore.onChanged = syncCheckupReports;
     reminderScheduleStore.onChanged = () {
-      final user = authService.currentUser;
-      if (user != null && user.role == UserRole.patient) {
-        syncReminderTimes(user.id);
-      }
+      final u = authService.currentUser;
+      if (u != null && u.role == UserRole.patient) syncReminderTimes(u.id);
     };
   }
 
-  // ---------- Serialization Helpers ----------
+  // ---------- Date & Model Map Converters ----------
 
-  static DateTime _parseDate(dynamic value, {DateTime? fallback}) {
-    if (value is Timestamp) return value.toDate();
-    if (value is String) {
-      final parsed = DateTime.tryParse(value);
-      if (parsed != null) return parsed;
-    }
-    return fallback ?? DateTime.now();
-  }
-
-  static DateTime? _parseNullableDate(dynamic value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is String) return DateTime.tryParse(value);
-    return null;
-  }
+  static DateTime _dt(dynamic v) => v is Timestamp ? v.toDate() : (v is String ? DateTime.tryParse(v) : null) ?? DateTime.now();
+  static DateTime? _dtNull(dynamic v) => v is Timestamp ? v.toDate() : (v is String ? DateTime.tryParse(v) : null);
 
   static Map<String, dynamic> medicalHistoryToMap(MedicalHistory h) => {
         'allergies': h.allergies,
@@ -88,9 +57,8 @@ class ClinicalSyncService {
       };
 
   static MedicalHistory? medicalHistoryFromMap(Map<String, dynamic>? m) {
-    if (m == null) return null;
-    final allergies = (m['allergies'] as String? ?? '').trim();
-    if (allergies.isEmpty) return null;
+    final allergies = (m?['allergies'] as String? ?? '').trim();
+    if (m == null || allergies.isEmpty) return null;
     return MedicalHistory(
       allergies: allergies,
       conditions: m['conditions'] as String? ?? '',
@@ -102,20 +70,16 @@ class ClinicalSyncService {
       emergencyContactPhone: m['emergencyContactPhone'] as String? ?? '',
       heightCm: (m['heightCm'] as num?)?.toDouble(),
       weightKg: (m['weightKg'] as num?)?.toDouble(),
-      updatedAt: _parseDate(m['updatedAt']),
+      updatedAt: _dt(m['updatedAt']),
     );
   }
 
-  static Map<String, dynamic> _medicationToMap(Medication m) => {
-        'id': m.id,
-        'name': m.name,
-        'dose': m.dose,
-        'timesPerDay': m.timesPerDay,
-        'instructions': m.instructions,
-        'remainingDoses': m.remainingDoses,
+  static Map<String, dynamic> _medToMap(Medication m) => {
+        'id': m.id, 'name': m.name, 'dose': m.dose,
+        'timesPerDay': m.timesPerDay, 'instructions': m.instructions, 'remainingDoses': m.remainingDoses,
       };
 
-  static Medication _medicationFromMap(Map<String, dynamic> m) => Medication(
+  static Medication _medFromMap(Map<String, dynamic> m) => Medication(
         id: m['id'] as String? ?? '',
         name: m['name'] as String? ?? '',
         dose: m['dose'] as String? ?? '',
@@ -125,15 +89,10 @@ class ClinicalSyncService {
       );
 
   static Map<String, dynamic> _testToMap(RecommendedTest t) => {
-        'id': t.id,
-        'name': t.name,
-        'instructions': t.instructions,
-        'status': t.status,
-        'uploadedFilePath': t.uploadedFilePath,
-        'uploadedFileName': t.uploadedFileName,
+        'id': t.id, 'name': t.name, 'instructions': t.instructions, 'status': t.status,
+        'uploadedFilePath': t.uploadedFilePath, 'uploadedFileName': t.uploadedFileName,
         'uploadedAt': t.uploadedAt != null ? Timestamp.fromDate(t.uploadedAt!) : null,
-        'recommendingDoctorId': t.recommendingDoctorId,
-        'recommendingDoctorName': t.recommendingDoctorName,
+        'recommendingDoctorId': t.recommendingDoctorId, 'recommendingDoctorName': t.recommendingDoctorName,
         'recommendedAt': Timestamp.fromDate(t.recommendedAt),
       };
 
@@ -144,104 +103,49 @@ class ClinicalSyncService {
         status: m['status'] as String? ?? 'Pending',
         uploadedFilePath: m['uploadedFilePath'] as String?,
         uploadedFileName: m['uploadedFileName'] as String?,
-        uploadedAt: _parseNullableDate(m['uploadedAt']),
+        uploadedAt: _dtNull(m['uploadedAt']),
         recommendingDoctorId: m['recommendingDoctorId'] as String? ?? '',
         recommendingDoctorName: m['recommendingDoctorName'] as String? ?? 'Doctor',
-        recommendedAt: _parseDate(m['recommendedAt']),
+        recommendedAt: _dt(m['recommendedAt']),
       );
 
-  static Map<String, dynamic> _recordToMap(PrescriptionRecord r) => {
-        'id': r.id,
-        'patientId': r.patientId,
-        'doctorId': r.doctorId,
-        'doctorName': r.doctorName,
+  static Map<String, dynamic> _recToMap(PrescriptionRecord r) => {
+        'id': r.id, 'patientId': r.patientId, 'doctorId': r.doctorId, 'doctorName': r.doctorName,
         'date': Timestamp.fromDate(r.date),
-        'medications': r.medications.map(_medicationToMap).toList(),
+        'medications': r.medications.map(_medToMap).toList(),
         'recommendedTests': r.recommendedTests.map(_testToMap).toList(),
-        'isExternal': r.isExternal,
-        'externalFileName': r.externalFileName,
-        'externalFilePath': r.externalFilePath,
+        'isExternal': r.isExternal, 'externalFileName': r.externalFileName, 'externalFilePath': r.externalFilePath,
       };
 
-  static PrescriptionRecord _recordFromMap(
-    Map<String, dynamic> m,
-    String fallbackPatientId,
-  ) =>
-      PrescriptionRecord(
+  static PrescriptionRecord _recFromMap(Map<String, dynamic> m, String pid) => PrescriptionRecord(
         id: m['id'] as String? ?? '',
-        patientId: m['patientId'] as String? ?? fallbackPatientId,
+        patientId: m['patientId'] as String? ?? pid,
         doctorId: m['doctorId'] as String?,
         doctorName: m['doctorName'] as String?,
-        date: _parseDate(m['date']),
-        medications: (m['medications'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(_medicationFromMap)
-            .toList(),
-        recommendedTests: (m['recommendedTests'] as List<dynamic>? ?? const [])
-            .whereType<Map<String, dynamic>>()
-            .map(_testFromMap)
-            .toList(),
+        date: _dt(m['date']),
+        medications: (m['medications'] as List? ?? const []).whereType<Map<String, dynamic>>().map(_medFromMap).toList(),
+        recommendedTests: (m['recommendedTests'] as List? ?? const []).whereType<Map<String, dynamic>>().map(_testFromMap).toList(),
         isExternal: m['isExternal'] as bool? ?? false,
         externalFileName: m['externalFileName'] as String?,
         externalFilePath: m['externalFilePath'] as String?,
       );
 
-  static Map<String, dynamic> _versionToMap(PrescriptionVersion v) => {
-        'number': v.number,
-        'at': Timestamp.fromDate(v.at),
-        'byName': v.byName,
-        'summary': v.summary,
-      };
-
-  static PrescriptionVersion _versionFromMap(Map<String, dynamic> m) =>
-      PrescriptionVersion(
-        number: (m['number'] as num?)?.toInt() ?? 1,
-        at: _parseDate(m['at']),
-        byName: m['byName'] as String? ?? 'Doctor',
-        summary: m['summary'] as String? ?? '',
-      );
-
-  static Map<String, dynamic> _doseLogToMap(DoseLog d) => {
-        'medicationId': d.medicationId,
-        'at': Timestamp.fromDate(d.at),
-        'taken': d.taken,
-        'scheduledFor': d.scheduledFor != null ? Timestamp.fromDate(d.scheduledFor!) : null,
-      };
-
-  static DoseLog _doseLogFromMap(Map<String, dynamic> m) => DoseLog(
-        medicationId: m['medicationId'] as String? ?? '',
-        at: _parseDate(m['at']),
-        taken: m['taken'] as bool? ?? false,
-        scheduledFor: _parseNullableDate(m['scheduledFor']),
-      );
-
-  static Map<String, dynamic> _reportToMap(CheckupReport r) => {
-        'id': r.id,
-        'patientId': r.patientId,
-        'doctorId': r.doctorId,
-        'doctorName': r.doctorName,
-        'specialty': r.specialty,
-        'createdAt': Timestamp.fromDate(r.createdAt),
-        'bloodPressure': r.bloodPressure,
-        'heartRateBpm': r.heartRateBpm,
-        'temperatureC': r.temperatureC,
-        'weightKg': r.weightKg,
+  static Map<String, dynamic> _repToMap(CheckupReport r) => {
+        'id': r.id, 'patientId': r.patientId, 'doctorId': r.doctorId, 'doctorName': r.doctorName,
+        'specialty': r.specialty, 'createdAt': Timestamp.fromDate(r.createdAt),
+        'bloodPressure': r.bloodPressure, 'heartRateBpm': r.heartRateBpm,
+        'temperatureC': r.temperatureC, 'weightKg': r.weightKg,
         'chiefComplaintOrDiagnosis': r.chiefComplaintOrDiagnosis,
-        'clinicalNotes': r.clinicalNotes,
-        'followUpAdvice': r.followUpAdvice,
+        'clinicalNotes': r.clinicalNotes, 'followUpAdvice': r.followUpAdvice,
       };
 
-  static CheckupReport _reportFromMap(
-    Map<String, dynamic> m,
-    String fallbackPatientId,
-  ) =>
-      CheckupReport(
+  static CheckupReport _repFromMap(Map<String, dynamic> m, String pid) => CheckupReport(
         id: m['id'] as String? ?? '',
-        patientId: m['patientId'] as String? ?? fallbackPatientId,
+        patientId: m['patientId'] as String? ?? pid,
         doctorId: m['doctorId'] as String? ?? '',
         doctorName: m['doctorName'] as String? ?? 'Doctor',
         specialty: m['specialty'] as String? ?? 'General Practice',
-        createdAt: _parseDate(m['createdAt']),
+        createdAt: _dt(m['createdAt']),
         bloodPressure: m['bloodPressure'] as String? ?? '',
         heartRateBpm: (m['heartRateBpm'] as num?)?.toInt(),
         temperatureC: (m['temperatureC'] as num?)?.toDouble(),
@@ -251,234 +155,130 @@ class ClinicalSyncService {
         followUpAdvice: m['followUpAdvice'] as String? ?? '',
       );
 
-  static Map<String, List<int>> _reminderTimesToMap(Map<int, List<int>> raw) => {
-        for (final entry in raw.entries) '${entry.key}': List<int>.from(entry.value),
-      };
-
-  static Map<int, List<int>> _reminderTimesFromMap(Map<String, dynamic>? raw) {
-    if (raw == null) return const {};
-    final out = <int, List<int>>{};
-    for (final entry in raw.entries) {
-      final freq = int.tryParse(entry.key);
-      if (freq == null || freq < 1 || freq > 4) continue;
-      final list = (entry.value as List<dynamic>? ?? const [])
-          .whereType<num>()
-          .map((n) => n.toInt())
-          .toList();
-      if (list.length == freq) out[freq] = list;
-    }
-    return out;
-  }
-
   // ---------- Firestore Writes ----------
 
-  Map<String, dynamic> _identityFields(String patientId) {
-    final current = authService.currentUser;
-    final name = (current != null && current.id == patientId && current.name.trim().isNotEmpty)
-        ? current.name.trim()
-        : _patientNames[patientId];
-    return {
-      'patientId': patientId,
-      if (name != null && name.isNotEmpty) 'patientName': name,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-  }
-
-  Future<void> syncMedicalHistory(String patientId) async {
-    if (!_canUseFirestore || patientId.isEmpty) return;
-    final history = medicalHistoryStore.rawHistoryFor(patientId);
-    if (history == null) return;
-
-    final map = medicalHistoryToMap(history);
+  Future<void> _merge(String pid, Map<String, dynamic> fields) async {
+    if (!_canSync || pid.isEmpty) return;
+    final u = authService.currentUser;
+    final name = (u != null && u.id == pid && u.name.trim().isNotEmpty) ? u.name.trim() : _names[pid];
     try {
-      await _db.collection(_collection).doc(patientId).set({
-        ..._identityFields(patientId),
-        'medicalHistory': map,
+      await _db.collection(_col).doc(pid).set({
+        'patientId': pid,
+        if (name != null && name.isNotEmpty) 'patientName': name,
+        'updatedAt': FieldValue.serverTimestamp(),
+        ...fields,
       }, SetOptions(merge: true));
-
-      // Mirror onto users/{patientId} when the patient edits their own profile/BMI
-      final current = authService.currentUser;
-      if (current != null && current.id == patientId) {
-        await _db.collection('users').doc(patientId).set({
-          'medicalHistory': map,
-        }, SetOptions(merge: true));
-      }
     } catch (e) {
-      debugPrint('medical history sync hoyni ($patientId): $e');
+      debugPrint('clinical sync error ($pid): $e');
     }
   }
 
-  Future<void> syncPrescriptionData(String patientId) async {
-    if (!_canUseFirestore || patientId.isEmpty) return;
-    try {
-      await _db.collection(_collection).doc(patientId).set({
-        ..._identityFields(patientId),
-        'authorizedDoctors': prescriptionStore.authorizedDoctorIdsFor(patientId),
-        'prescriptions':
-            prescriptionStore.recordsFor(patientId).map(_recordToMap).toList(),
-        'prescriptionHistory':
-            prescriptionStore.rawHistoryFor(patientId).map(_versionToMap).toList(),
-        'doseLogs':
-            prescriptionStore.doseLogsFor(patientId).map(_doseLogToMap).toList(),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('prescription sync hoyni ($patientId): $e');
+  Future<void> syncMedicalHistory(String pid) async {
+    final h = medicalHistoryStore.rawHistoryFor(pid);
+    if (!_canSync || h == null) return;
+    final map = medicalHistoryToMap(h);
+    await _merge(pid, {'medicalHistory': map});
+    // patient nije edit korle users/{uid} e o mirror kore rakhi
+    if (authService.currentUser?.id == pid) {
+      try { await _db.collection('users').doc(pid).set({'medicalHistory': map}, SetOptions(merge: true)); } catch (_) {}
     }
   }
 
-  Future<void> syncCheckupReports(String patientId) async {
-    if (!_canUseFirestore || patientId.isEmpty) return;
-    try {
-      await _db.collection(_collection).doc(patientId).set({
-        ..._identityFields(patientId),
-        'checkupReports':
-            checkupReportStore.rawReportsFor(patientId).map(_reportToMap).toList(),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('checkup reports sync hoyni ($patientId): $e');
-    }
-  }
+  Future<void> syncPrescriptionData(String pid) => _merge(pid, {
+        'authorizedDoctors': prescriptionStore.authorizedDoctorIdsFor(pid),
+        'prescriptions': prescriptionStore.recordsFor(pid).map(_recToMap).toList(),
+        'prescriptionHistory': prescriptionStore.rawHistoryFor(pid).map((v) => {'number': v.number, 'at': Timestamp.fromDate(v.at), 'byName': v.byName, 'summary': v.summary}).toList(),
+        'doseLogs': prescriptionStore.doseLogsFor(pid).map((d) => {'medicationId': d.medicationId, 'at': Timestamp.fromDate(d.at), 'taken': d.taken, 'scheduledFor': d.scheduledFor != null ? Timestamp.fromDate(d.scheduledFor!) : null}).toList(),
+      });
 
-  Future<void> syncReminderTimes(String patientId) async {
-    if (!_canUseFirestore || patientId.isEmpty) return;
-    try {
-      await _db.collection(_collection).doc(patientId).set({
-        ..._identityFields(patientId),
-        'reminderTimes': _reminderTimesToMap(reminderScheduleStore.customTimesMap),
-      }, SetOptions(merge: true));
-    } catch (e) {
-      debugPrint('reminder times sync hoyni ($patientId): $e');
-    }
-  }
+  Future<void> syncCheckupReports(String pid) => _merge(pid, {
+        'checkupReports': checkupReportStore.rawReportsFor(pid).map(_repToMap).toList(),
+      });
+
+  Future<void> syncReminderTimes(String pid) => _merge(pid, {
+        'reminderTimes': {for (final e in reminderScheduleStore.customTimesMap.entries) '${e.key}': e.value},
+      });
 
   // ---------- Firestore Reads & Hydration ----------
 
-  void _hydrateFromDoc(
-    String patientId,
-    Map<String, dynamic> data, {
-    required bool loadReminders,
-  }) {
-    final pName = (data['patientName'] as String? ?? '').trim();
-    if (pName.isNotEmpty) {
-      _patientNames[patientId] = pName;
-    }
-
-    final authorized = (data['authorizedDoctors'] as List<dynamic>? ?? const [])
-        .map((e) => '$e')
-        .where((e) => e.isNotEmpty)
-        .toSet();
-
-    final records = (data['prescriptions'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map((m) => _recordFromMap(m, patientId))
-        .toList();
-
-    final history = (data['prescriptionHistory'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(_versionFromMap)
-        .toList();
-
-    final doseLogs = (data['doseLogs'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(_doseLogFromMap)
-        .toList();
+  void _hydrate(String pid, Map<String, dynamic> d, {required bool loadReminders}) {
+    final name = (d['patientName'] as String? ?? '').trim();
+    if (name.isNotEmpty) _names[pid] = name;
 
     prescriptionStore.hydratePatient(
-      patientId: patientId,
-      authorizedDoctors: authorized,
-      records: records,
-      history: history,
-      doseLogs: doseLogs,
+      patientId: pid,
+      authorizedDoctors: (d['authorizedDoctors'] as List? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toSet(),
+      records: (d['prescriptions'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => _recFromMap(m, pid)).toList(),
+      history: (d['prescriptionHistory'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => PrescriptionVersion(number: (m['number'] as num?)?.toInt() ?? 1, at: _dt(m['at']), byName: m['byName'] as String? ?? 'Doctor', summary: m['summary'] as String? ?? '')).toList(),
+      doseLogs: (d['doseLogs'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => DoseLog(medicationId: m['medicationId'] as String? ?? '', at: _dt(m['at']), taken: m['taken'] as bool? ?? false, scheduledFor: _dtNull(m['scheduledFor']))).toList(),
     );
 
-    final medHistory =
-        medicalHistoryFromMap(data['medicalHistory'] as Map<String, dynamic>?);
-    if (medHistory != null) {
-      medicalHistoryStore.hydratePatient(patientId, medHistory);
-    }
+    final mh = medicalHistoryFromMap(d['medicalHistory'] as Map<String, dynamic>?);
+    if (mh != null) medicalHistoryStore.hydratePatient(pid, mh);
 
-    final reports = (data['checkupReports'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map((m) => _reportFromMap(m, patientId))
-        .toList();
-    checkupReportStore.hydratePatient(patientId, reports);
+    checkupReportStore.hydratePatient(
+      pid,
+      (d['checkupReports'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => _repFromMap(m, pid)).toList(),
+    );
 
     if (loadReminders) {
-      final times =
-          _reminderTimesFromMap(data['reminderTimes'] as Map<String, dynamic>?);
+      final raw = d['reminderTimes'] as Map<String, dynamic>? ?? const {};
+      final times = <int, List<int>>{};
+      for (final e in raw.entries) {
+        final f = int.tryParse(e.key);
+        final list = (e.value as List? ?? const []).whereType<num>().map((n) => n.toInt()).toList();
+        if (f != null && f >= 1 && f <= 4 && list.length == f) times[f] = list;
+      }
       reminderScheduleStore.hydrate(times);
     }
   }
 
-  // Loads all clinical data for the logged-in patient.
-  // Backfills patient_records/{patientId} cleanly if an older account only stored medicalHistory in users/{uid}.
-  Future<void> loadForPatient(
-    String patientId, {
-    String? patientName,
-    MedicalHistory? fallbackUserHistory,
-  }) async {
+  // patient login korle tar puro clinical record load kore
+  Future<void> loadForPatient(String pid, {String? patientName, MedicalHistory? fallbackUserHistory}) async {
     initHooks();
-    if (patientName != null && patientName.trim().isNotEmpty) {
-      _patientNames[patientId] = patientName.trim();
-    }
-    if (!_canUseFirestore || patientId.isEmpty) return;
-
+    if (patientName?.trim().isNotEmpty == true) _names[pid] = patientName!.trim();
+    if (!_canSync || pid.isEmpty) return;
     try {
-      final snap = await _db.collection(_collection).doc(patientId).get();
-      final data = snap.data();
-      if (data != null) {
-        _hydrateFromDoc(patientId, data, loadReminders: true);
-      }
-
-      // If patient_records had no medicalHistory yet, seed from users/{uid} and backfill once.
-      if (medicalHistoryStore.rawHistoryFor(patientId) == null &&
-          fallbackUserHistory != null) {
-        medicalHistoryStore.hydratePatient(patientId, fallbackUserHistory);
-        await syncMedicalHistory(patientId);
+      final data = (await _db.collection(_col).doc(pid).get()).data();
+      if (data != null) _hydrate(pid, data, loadReminders: true);
+      if (medicalHistoryStore.rawHistoryFor(pid) == null && fallbackUserHistory != null) {
+        medicalHistoryStore.hydratePatient(pid, fallbackUserHistory);
+        await syncMedicalHistory(pid);
       }
     } catch (e) {
-      debugPrint('patient clinical record load hoyni ($patientId): $e');
+      debugPrint('patient load error ($pid): $e');
     }
   }
 
-  // Loads clinical records for every patient who has granted [doctorId] access.
+  // doctor er jonno access dewa sob patient er record load kore
   Future<void> loadForDoctor(String doctorId) async {
     initHooks();
-    if (!_canUseFirestore || doctorId.isEmpty) return;
+    if (!_canSync || doctorId.isEmpty) return;
     try {
-      final snap = await _db
-          .collection(_collection)
-          .where('authorizedDoctors', arrayContains: doctorId)
-          .get();
-
+      final snap = await _db.collection(_col).where('authorizedDoctors', arrayContains: doctorId).get();
       for (final doc in snap.docs) {
-        _hydrateFromDoc(doc.id, doc.data(), loadReminders: false);
+        _hydrate(doc.id, doc.data(), loadReminders: false);
       }
     } catch (e) {
-      debugPrint('doctor shared records load hoyni ($doctorId): $e');
+      debugPrint('doctor load error ($doctorId): $e');
     }
   }
 
-  // Refreshes a single patient's clinical record (safe for both the patient and an authorized doctor).
-  Future<void> refreshPatient(String patientId) async {
+  Future<void> refreshPatient(String pid) async {
     initHooks();
-    if (!_canUseFirestore || patientId.isEmpty) return;
-    final current = authService.currentUser;
-    final isSelf = current != null && current.id == patientId;
+    if (!_canSync || pid.isEmpty) return;
     try {
-      final snap = await _db.collection(_collection).doc(patientId).get();
-      final data = snap.data();
-      if (data != null) {
-        _hydrateFromDoc(patientId, data, loadReminders: isSelf);
-      }
+      final data = (await _db.collection(_col).doc(pid).get()).data();
+      if (data != null) _hydrate(pid, data, loadReminders: authService.currentUser?.id == pid);
     } catch (e) {
-      debugPrint('patient record refresh hoyni ($patientId): $e');
+      debugPrint('refresh error ($pid): $e');
     }
   }
 
+  // logout korle live cache clear kore dey jate onno account e data na thake
   void clearLiveCache() {
     if (kUseDemoMode) return;
-    _patientNames.clear();
+    _names.clear();
     prescriptionStore.clearAll();
     medicalHistoryStore.clearAll();
     checkupReportStore.clearAll();

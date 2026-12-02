@@ -92,6 +92,8 @@ class Doctor {
   final String specialty;
   final String licenseNumber;
   final String chamberAddress;
+  final double? chamberLat;
+  final double? chamberLng;
   final String assistantPhone;
   final String biography;
   final List<String> qualifications;
@@ -109,6 +111,8 @@ class Doctor {
     required this.specialty,
     this.licenseNumber = '',
     this.chamberAddress = '',
+    this.chamberLat,
+    this.chamberLng,
     this.assistantPhone = '',
     this.biography = '',
     this.qualifications = const [],
@@ -126,6 +130,8 @@ class Doctor {
     String? specialty,
     String? licenseNumber,
     String? chamberAddress,
+    double? chamberLat,
+    double? chamberLng,
     String? assistantPhone,
     String? biography,
     List<String>? qualifications,
@@ -143,6 +149,8 @@ class Doctor {
       specialty: specialty ?? this.specialty,
       licenseNumber: licenseNumber ?? this.licenseNumber,
       chamberAddress: chamberAddress ?? this.chamberAddress,
+      chamberLat: chamberLat ?? this.chamberLat,
+      chamberLng: chamberLng ?? this.chamberLng,
       assistantPhone: assistantPhone ?? this.assistantPhone,
       biography: biography ?? this.biography,
       qualifications: qualifications ?? this.qualifications,
@@ -155,6 +163,8 @@ class Doctor {
       phone: phone ?? this.phone,
     );
   }
+
+  bool get hasChamberCoordinates => chamberLat != null && chamberLng != null;
 }
 
 // patient ar doctor er appointment record + payment info

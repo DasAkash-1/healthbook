@@ -1,8 +1,8 @@
 import 'dart:ui';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 
 import '../models/app_models.dart';
 import '../models/medical_history.dart';
@@ -14,17 +14,14 @@ import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/photo_picker_helper.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/chamber_map.dart';
 
-// Dedicated full-screen iOS Edit Profile screen (Patient & Doctor duitar jonnoi kaj kore)
+// Patient ar Doctor duitar jonnoi clean Edit Profile screen
 class EditProfileScreen extends StatefulWidget {
   final AppUser user;
   final Doctor? doctor;
 
-  const EditProfileScreen({
-    super.key,
-    required this.user,
-    this.doctor,
-  });
+  const EditProfileScreen({super.key, required this.user, this.doctor});
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -33,119 +30,113 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  late final TextEditingController _nameCtrl;
-  late final TextEditingController _phoneCtrl;
-  late final TextEditingController _dobCtrl;
-  late final TextEditingController _addrCtrl;
+  late final _nameCtrl = TextEditingController();
+  late final _phoneCtrl = TextEditingController();
+  late final _dobCtrl = TextEditingController();
+  late final _addrCtrl = TextEditingController();
 
-  // Patient vitals & emergency ID
-  late final TextEditingController _ecNameCtrl;
-  late final TextEditingController _ecRelCtrl;
-  late final TextEditingController _ecPhoneCtrl;
-  late final TextEditingController _heightCtrl;
-  late final TextEditingController _weightCtrl;
+  // patient er vitals ar emergency contact
+  late final _ecNameCtrl = TextEditingController();
+  late final _ecRelCtrl = TextEditingController();
+  late final _ecPhoneCtrl = TextEditingController();
+  late final _heightCtrl = TextEditingController();
+  late final _weightCtrl = TextEditingController();
 
-  // Doctor clinical fields
-  late final TextEditingController _licenseCtrl;
-  late final TextEditingController _hospitalCtrl;
-  late final TextEditingController _chamberCtrl;
-  late final TextEditingController _assistantCtrl;
-  late final TextEditingController _expCtrl;
-  late final TextEditingController _bioCtrl;
+  // doctor er chamber & clinical info
+  late final _licenseCtrl = TextEditingController();
+  late final _hospitalCtrl = TextEditingController();
+  late final _chamberCtrl = TextEditingController();
+  late final _assistantCtrl = TextEditingController();
+  late final _expCtrl = TextEditingController();
+  late final _bioCtrl = TextEditingController();
 
   DateTime? _dob;
   String? _photoPath;
   String _gender = 'Other';
   String _bloodGroup = 'O+';
   String _specialty = 'General Practice';
+  double? _chamberLat;
+  double? _chamberLng;
   bool _saving = false;
 
   bool get _isDoctor => widget.user.role == UserRole.doctor;
-  Color get _accent => kPrimaryBlue;
   String get _email => widget.user.email.isNotEmpty ? widget.user.email : widget.user.id;
+  Doctor? get _doc => widget.doctor ?? (_isDoctor ? clinicStore.doctorById(widget.user.id) : null);
 
   static const _bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-  static const _specialties = [
-    'General Practice', 'Cardiology', 'Dermatology',
-    'Neurology', 'Orthopaedics', 'Paediatrics', 'Gynaecology',
-  ];
+  static const _specialties = ['General Practice', 'Cardiology', 'Dermatology', 'Neurology', 'Orthopaedics', 'Paediatrics', 'Gynaecology'];
 
   @override
   void initState() {
     super.initState();
     final u = widget.user;
-    final d = widget.doctor ?? (_isDoctor ? clinicStore.doctorById(u.id) : null);
+    final d = _doc;
     final h = !_isDoctor ? medicalHistoryStore.historyFor(u.id, u.id) : null;
 
-    _nameCtrl = TextEditingController(text: d?.name ?? u.name);
-    _phoneCtrl = TextEditingController(text: d?.phone ?? u.phone);
+    _nameCtrl.text = d?.name ?? u.name;
+    _phoneCtrl.text = d?.phone ?? u.phone;
     _dob = d?.dateOfBirth ?? u.dateOfBirth;
-    _dobCtrl = TextEditingController(text: _dob != null ? _fmtDob(_dob!) : '');
-    _addrCtrl = TextEditingController(text: u.homeAddress ?? '');
-    _photoPath = (d?.profilePhotoPath.isNotEmpty == true)
-        ? d!.profilePhotoPath
-        : u.profilePhotoPath;
-
+    _dobCtrl.text = _dob != null ? _fmtDob(_dob!) : '';
+    _addrCtrl.text = u.homeAddress ?? '';
+    _photoPath = d?.profilePhotoPath.isNotEmpty == true ? d!.profilePhotoPath : u.profilePhotoPath;
     _gender = ['Male', 'Female', 'Other'].contains(u.gender) ? u.gender! : 'Other';
-    final existingBlood = h?.bloodGroup.trim() ?? '';
-    _bloodGroup = _bloodGroups.contains(existingBlood) ? existingBlood : 'O+';
+    _bloodGroup = _bloodGroups.contains(h?.bloodGroup.trim()) ? h!.bloodGroup.trim() : 'O+';
 
-    _ecNameCtrl = TextEditingController(text: h?.emergencyContactName ?? '');
-    _ecRelCtrl = TextEditingController(text: h?.emergencyContactRelationship ?? '');
-    _ecPhoneCtrl = TextEditingController(text: h?.emergencyContactPhone ?? '');
-    _heightCtrl = TextEditingController(text: h?.heightCm?.toStringAsFixed(0) ?? '');
-    _weightCtrl = TextEditingController(text: h?.weightKg?.toStringAsFixed(0) ?? '');
+    _ecNameCtrl.text = h?.emergencyContactName ?? '';
+    _ecRelCtrl.text = h?.emergencyContactRelationship ?? '';
+    _ecPhoneCtrl.text = h?.emergencyContactPhone ?? '';
+    _heightCtrl.text = h?.heightCm?.toStringAsFixed(0) ?? '';
+    _weightCtrl.text = h?.weightKg?.toStringAsFixed(0) ?? '';
 
-    final existingSpec = d?.specialty ?? '';
-    _specialty = _specialties.contains(existingSpec) ? existingSpec : _specialties.first;
-    _licenseCtrl = TextEditingController(text: d?.licenseNumber ?? '');
-    _hospitalCtrl = TextEditingController(text: d?.hospitalAffiliation ?? '');
-    _chamberCtrl = TextEditingController(text: d?.chamberAddress ?? '');
-    _assistantCtrl = TextEditingController(text: d?.assistantPhone ?? '');
-    _expCtrl = TextEditingController(text: (d?.yearsOfExperience ?? 0) > 0 ? '${d!.yearsOfExperience}' : '');
-    _bioCtrl = TextEditingController(text: d?.biography ?? '');
+    _specialty = _specialties.contains(d?.specialty) ? d!.specialty : _specialties.first;
+    _licenseCtrl.text = d?.licenseNumber ?? '';
+    _hospitalCtrl.text = d?.hospitalAffiliation ?? '';
+    _chamberCtrl.text = d?.chamberAddress ?? '';
+    _assistantCtrl.text = d?.assistantPhone ?? '';
+    _expCtrl.text = (d?.yearsOfExperience ?? 0) > 0 ? '${d!.yearsOfExperience}' : '';
+    _bioCtrl.text = d?.biography ?? '';
+    _chamberLat = d?.chamberLat;
+    _chamberLng = d?.chamberLng;
   }
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
-    _phoneCtrl.dispose();
-    _dobCtrl.dispose();
-    _addrCtrl.dispose();
-    _ecNameCtrl.dispose();
-    _ecRelCtrl.dispose();
-    _ecPhoneCtrl.dispose();
-    _heightCtrl.dispose();
-    _weightCtrl.dispose();
-    _licenseCtrl.dispose();
-    _hospitalCtrl.dispose();
-    _chamberCtrl.dispose();
-    _assistantCtrl.dispose();
-    _expCtrl.dispose();
-    _bioCtrl.dispose();
+    for (final c in [_nameCtrl, _phoneCtrl, _dobCtrl, _addrCtrl, _ecNameCtrl, _ecRelCtrl, _ecPhoneCtrl, _heightCtrl, _weightCtrl, _licenseCtrl, _hospitalCtrl, _chamberCtrl, _assistantCtrl, _expCtrl, _bioCtrl]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  String _fmtDob(DateTime dt) =>
-      '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+  String _fmtDob(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
   Future<void> _pickPhoto() async {
-    final picked = await pickProfilePhoto(context);
-    if (picked != null && mounted) setState(() => _photoPath = picked);
+    final p = await pickProfilePhoto(context);
+    if (p != null && mounted) setState(() => _photoPath = p);
   }
 
   Future<void> _pickDob() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _dob ?? DateTime(now.year - 24),
-      firstDate: DateTime(1920),
-      lastDate: now,
+    final picked = await showDatePicker(context: context, initialDate: _dob ?? DateTime(now.year - 24), firstDate: DateTime(1920), lastDate: now);
+    if (picked != null && mounted) setState(() { _dob = picked; _dobCtrl.text = _fmtDob(picked); });
+  }
+
+  // map theke chamber pin + real address pick kore auto-fill kore
+  Future<void> _pickChamberPin() async {
+    final initial = (_chamberLat != null && _chamberLng != null)
+        ? LatLng(_chamberLat!, _chamberLng!)
+        : (_doc != null ? chamberLatLngFor(_doc!) : kDefaultChamberCenter);
+
+    final res = await Navigator.push<ChamberPickResult>(
+      context,
+      MaterialPageRoute(builder: (_) => ChamberLocationPickerScreen(initialPoint: initial, initialAddress: _chamberCtrl.text.trim())),
     );
-    if (picked != null && mounted) {
+    if (res != null && mounted) {
       setState(() {
-        _dob = picked;
-        _dobCtrl.text = _fmtDob(picked);
+        _chamberLat = res.point.latitude;
+        _chamberLng = res.point.longitude;
+        if (res.address != null && res.address!.trim().isNotEmpty) {
+          _chamberCtrl.text = res.address!.trim();
+        }
       });
     }
   }
@@ -154,48 +145,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: kCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: Icon(CupertinoIcons.camera, color: _accent, size: 21),
-                title: const Text('Change Profile Photo', style: TextStyle(fontWeight: FontWeight.w700)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _pickPhoto();
-                },
-              ),
-              ListTile(
-                leading: const Icon(CupertinoIcons.xmark_circle, color: kTextDanger, size: 21),
-                title: const Text('Discard Changes', style: TextStyle(fontWeight: FontWeight.w700, color: kTextDanger)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.pop(context, false);
-                },
-              ),
-            ],
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4))),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(CupertinoIcons.camera, color: kPrimaryBlue, size: 21),
+              title: const Text('Change Profile Photo', style: TextStyle(fontWeight: FontWeight.w700)),
+              onTap: () { Navigator.pop(ctx); _pickPhoto(); },
+            ),
+            ListTile(
+              leading: const Icon(CupertinoIcons.xmark_circle, color: kTextDanger, size: 21),
+              title: const Text('Discard Changes', style: TextStyle(fontWeight: FontWeight.w700, color: kTextDanger)),
+              onTap: () { Navigator.pop(ctx); Navigator.pop(context, false); },
+            ),
+          ]),
         ),
       ),
     );
   }
 
+  // sob update AuthService + Firestore (ar patient er medical history) e save kore
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _saving = true);
-
     try {
       await authService.updateProfile(
         email: _email,
@@ -210,6 +186,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           licenseNumber: _isDoctor ? _licenseCtrl.text.trim() : null,
           hospitalAffiliation: _isDoctor ? _hospitalCtrl.text.trim() : null,
           chamberAddress: _isDoctor ? _chamberCtrl.text.trim() : null,
+          chamberLat: _isDoctor ? _chamberLat : null,
+          chamberLng: _isDoctor ? _chamberLng : null,
           assistantPhone: _isDoctor ? _assistantCtrl.text.trim() : null,
           yearsOfExperience: _isDoctor ? (int.tryParse(_expCtrl.text.trim()) ?? 0) : null,
           biography: _isDoctor ? _bioCtrl.text.trim() : null,
@@ -217,24 +195,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       if (!_isDoctor) {
-        final existing = medicalHistoryStore.historyFor(widget.user.id, widget.user.id);
-        final updatedHistory = MedicalHistory(
-          allergies: existing?.allergies ?? 'None known',
-          conditions: existing?.conditions ?? 'None',
-          surgeries: existing?.surgeries ?? 'None',
-          currentMedicines: existing?.currentMedicines ?? 'None',
-          updatedAt: DateTime.now(),
-          bloodGroup: _bloodGroup,
-          emergencyContactName: _ecNameCtrl.text.trim(),
-          emergencyContactRelationship: _ecRelCtrl.text.trim(),
-          emergencyContactPhone: _ecPhoneCtrl.text.trim(),
-          heightCm: double.tryParse(_heightCtrl.text.trim()),
-          weightKg: double.tryParse(_weightCtrl.text.trim()),
-        );
+        final ex = medicalHistoryStore.historyFor(widget.user.id, widget.user.id);
         medicalHistoryStore.save(
           patientId: widget.user.id,
           editorId: widget.user.id,
-          history: updatedHistory,
+          history: MedicalHistory(
+            allergies: ex?.allergies ?? 'None known',
+            conditions: ex?.conditions ?? 'None',
+            surgeries: ex?.surgeries ?? 'None',
+            currentMedicines: ex?.currentMedicines ?? 'None',
+            updatedAt: DateTime.now(),
+            bloodGroup: _bloodGroup,
+            emergencyContactName: _ecNameCtrl.text.trim(),
+            emergencyContactRelationship: _ecRelCtrl.text.trim(),
+            emergencyContactPhone: _ecPhoneCtrl.text.trim(),
+            heightCm: double.tryParse(_heightCtrl.text.trim()),
+            weightKg: double.tryParse(_weightCtrl.text.trim()),
+          ),
         );
         await clinicalSyncService.syncMedicalHistory(widget.user.id);
       }
@@ -251,146 +228,64 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  // Frosted-glass blurred "Profile Updated" modal (matching reference screenshot!)
-  Future<void> _showSuccessDialog() {
-    return showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierLabel: 'Profile Updated',
-      barrierColor: kInkBlack.withValues(alpha: 0.22),
-      transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (ctx, _, _) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            child: Material(
-              color: kCard,
-              borderRadius: BorderRadius.circular(28),
-              elevation: 0,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+  Future<void> _showSuccessDialog() => showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        barrierLabel: 'Profile Updated',
+        barrierColor: kInkBlack.withValues(alpha: 0.22),
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (ctx, _, _) => BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28),
+              child: Material(
+                color: kCard,
+                borderRadius: BorderRadius.circular(28),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Center(
-                      child: SizedBox(
-                        width: 140,
-                        height: 92,
-                        child: CustomPaint(
-                          painter: _SuccessSparklePainter(accent: _accent),
-                          child: Center(
-                            child: Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                color: _accent.withValues(alpha: 0.14),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Center(
-                                child: Container(
-                                  width: 50,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: _accent,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    CupertinoIcons.checkmark_alt,
-                                    color: Colors.white,
-                                    size: 28,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                      child: CircleAvatar(
+                        radius: 34,
+                        backgroundColor: kPrimaryBlue.withValues(alpha: 0.14),
+                        child: const CircleAvatar(radius: 24, backgroundColor: kPrimaryBlue, child: Icon(CupertinoIcons.checkmark_alt, color: Colors.white, size: 26)),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'Profile Updated',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: kTextDark,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
+                    Text('Profile Updated', textAlign: TextAlign.center, style: AppTheme.display(fontSize: 22, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Your personal details and profile photo have been saved successfully.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.45),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      style: ElevatedButton.styleFrom(backgroundColor: _accent),
-                      child: const Text('Okay, Thanks'),
-                    ),
-                  ],
+                    const Text('Your profile details have been saved successfully.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: kTextSub, height: 1.45)),
+                    const SizedBox(height: 22),
+                    ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Okay, Thanks')),
+                  ]),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  InputDecoration _pillDec({String? hint, Widget? suffix, bool muted = false}) {
-    return InputDecoration(
-      hintText: hint,
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: muted ? const Color(0xFFEDF1F7) : kCard,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: kBorder),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: kBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
-        borderSide: BorderSide(color: _accent, width: 1.6),
-      ),
-    );
-  }
-
-  Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 7),
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: kTextDark,
-          ),
-        ),
       );
 
-  Widget _field({
-    required String label,
-    required TextEditingController ctrl,
-    String? hint,
-    TextInputType? type,
-    bool readOnly = false,
-    int maxLines = 1,
-    VoidCallback? onTap,
-    Widget? suffix,
-    String? Function(String?)? validator,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+  InputDecoration _dec({String? hint, Widget? suffix, bool muted = false}) => InputDecoration(
+        hintText: hint,
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: muted ? const Color(0xFFEDF1F7) : kCard,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: kBorder)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: kBorder)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: const BorderSide(color: kPrimaryBlue, width: 1.6)),
+      );
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 7),
+        child: Text(t, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: kTextDark)),
+      );
+
+  Widget _field(String label, TextEditingController ctrl, {String? hint, TextInputType? type, bool readOnly = false, int maxLines = 1, VoidCallback? onTap, Widget? suffix, String? Function(String?)? validator}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _label(label),
           TextFormField(
             controller: ctrl,
@@ -400,44 +295,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             onTap: onTap,
             validator: validator,
             style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kTextDark),
-            decoration: _pillDec(hint: hint, suffix: suffix),
+            decoration: _dec(hint: hint, suffix: suffix),
           ),
-        ],
-      ),
-    );
-  }
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-      backgroundColor: kCanvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Clean iOS top bar (<   Edit Profile   •••)
+        backgroundColor: kCanvas,
+        body: SafeArea(
+          child: Column(children: [
+            // top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-              child: Row(
-                children: [
-                  IosCircleButton(
-                    icon: CupertinoIcons.chevron_back,
-                    onTap: () => Navigator.pop(context, false),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Edit Profile',
-                      textAlign: TextAlign.center,
-                      style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  IosCircleButton(
-                    icon: CupertinoIcons.ellipsis,
-                    onTap: _openQuickActions,
-                  ),
-                ],
-              ),
+              child: Row(children: [
+                IosCircleButton(icon: CupertinoIcons.chevron_back, onTap: () => Navigator.pop(context, false)),
+                Expanded(child: Text('Edit Profile', textAlign: TextAlign.center, style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700))),
+                IosCircleButton(icon: CupertinoIcons.ellipsis, onTap: _openQuickActions),
+              ]),
             ),
 
             Expanded(
@@ -446,356 +324,180 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   children: [
-                    // Centered avatar with floating crisp camera circle (matching reference!)
+                    // avatar picker
                     Center(
-                      child: Column(
-                        children: [
-                          GestureDetector(
-                            onTap: _pickPhoto,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: kCard,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: kInkBlack.withValues(alpha: 0.08),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ProfileAvatar(
-                                    name: _nameCtrl.text.isEmpty ? widget.user.name : _nameCtrl.text,
-                                    photoPath: _photoPath,
-                                    radius: 48,
-                                  ),
-                                ),
-                                Positioned(
-                                  right: 0,
-                                  bottom: 0,
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: kCard,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: kBorder),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: kInkBlack.withValues(alpha: 0.1),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Icon(CupertinoIcons.camera, size: 17, color: _accent),
-                                  ),
-                                ),
-                              ],
+                      child: Column(children: [
+                        GestureDetector(
+                          onTap: _pickPhoto,
+                          child: Stack(clipBehavior: Clip.none, children: [
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: kCard, boxShadow: [BoxShadow(color: kInkBlack.withValues(alpha: 0.08), blurRadius: 16, offset: const Offset(0, 6))]),
+                              child: ProfileAvatar(name: _nameCtrl.text.isEmpty ? widget.user.name : _nameCtrl.text, photoPath: _photoPath, radius: 48),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          GestureDetector(
-                            onTap: _pickPhoto,
-                            child: Text(
-                              'Change your photo',
-                              style: TextStyle(
-                                color: _accent,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(color: kCard, shape: BoxShape.circle, border: Border.all(color: kBorder)),
+                                child: const Icon(CupertinoIcons.camera, size: 17, color: kPrimaryBlue),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ]),
+                        ),
+                        const SizedBox(height: 10),
+                        GestureDetector(onTap: _pickPhoto, child: const Text('Change your photo', style: TextStyle(color: kPrimaryBlue, fontSize: 13.5, fontWeight: FontWeight.w700))),
+                      ]),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
-                    // Personal Info Fields
-                    _field(
-                      label: 'Full Name',
-                      ctrl: _nameCtrl,
-                      hint: 'Enter your full name',
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
-                    ),
-
-                    // Read-only Email display
+                    _field('Full Name', _nameCtrl, hint: 'Enter your full name', validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null),
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _label('Email Address'),
-                          TextFormField(
-                            initialValue: _email,
-                            readOnly: true,
-                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kTextSub),
-                            decoration: _pillDec(muted: true),
-                          ),
-                        ],
-                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        _label('Email Address'),
+                        TextFormField(initialValue: _email, readOnly: true, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: kTextSub), decoration: _dec(muted: true)),
+                      ]),
                     ),
+                    _field('Phone Number', _phoneCtrl, hint: '+880 17XX-XXXXXX', type: TextInputType.phone),
+                    _field('Date of Birth', _dobCtrl, hint: 'DD/MM/YYYY', readOnly: true, onTap: _pickDob, suffix: const Icon(CupertinoIcons.calendar, size: 19, color: kTextSub)),
 
-                    _field(
-                      label: 'Phone Number',
-                      ctrl: _phoneCtrl,
-                      hint: '+880 17XX-XXXXXX',
-                      type: TextInputType.phone,
-                    ),
-
-                    _field(
-                      label: 'Date of Birth',
-                      ctrl: _dobCtrl,
-                      hint: 'DD/MM/YYYY',
-                      readOnly: true,
-                      onTap: _pickDob,
-                      suffix: const Icon(CupertinoIcons.calendar, size: 19, color: kTextSub),
-                    ),
-
-                    if (!_isDoctor) ...[
-                      // Gender pills
-                      _label('Gender'),
-                      Row(
-                        children: ['Male', 'Female', 'Other'].map((g) {
-                          final sel = _gender == g;
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(right: g == 'Other' ? 0 : 8),
-                              child: GestureDetector(
-                                onTap: () => setState(() => _gender = g),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  decoration: BoxDecoration(
-                                    color: sel ? kInkBlack : kCard,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(color: sel ? kInkBlack : kBorder),
-                                  ),
-                                  child: Text(
-                                    g,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: sel ? Colors.white : kTextDark,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 16),
-
-                      _field(
-                        label: 'Home Address',
-                        ctrl: _addrCtrl,
-                        hint: 'Enter your address',
-                      ),
-
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Vitals & Emergency ID',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kTextDark),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Blood Group + Height + Weight
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _label('Blood'),
-                                DropdownButtonFormField<String>(
-                                  initialValue: _bloodGroup,
-                                  decoration: _pillDec(),
-                                  items: _bloodGroups
-                                      .map((b) => DropdownMenuItem(value: b, child: Text(b)))
-                                      .toList(),
-                                  onChanged: (v) => setState(() => _bloodGroup = v ?? 'O+'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _field(
-                              label: 'Height (cm)',
-                              ctrl: _heightCtrl,
-                              hint: '170',
-                              type: TextInputType.number,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _field(
-                              label: 'Weight (kg)',
-                              ctrl: _weightCtrl,
-                              hint: '68',
-                              type: TextInputType.number,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      _field(
-                        label: 'Emergency Contact Name',
-                        ctrl: _ecNameCtrl,
-                        hint: 'Full name of family member or friend',
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _field(
-                              label: 'Relationship',
-                              ctrl: _ecRelCtrl,
-                              hint: 'e.g. Father',
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _field(
-                              label: 'Emergency Phone',
-                              ctrl: _ecPhoneCtrl,
-                              hint: '017XXXXXXXX',
-                              type: TextInputType.phone,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else ...[
-                      // Doctor Clinical Details
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Clinical & Chamber Details',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kTextDark),
-                      ),
-                      const SizedBox(height: 12),
-
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _label('Specialty'),
-                            DropdownButtonFormField<String>(
-                              initialValue: _specialty,
-                              decoration: _pillDec(),
-                              items: _specialties
-                                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                                  .toList(),
-                              onChanged: (v) => setState(() => _specialty = v ?? _specialties.first),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: _field(
-                              label: 'License Number',
-                              ctrl: _licenseCtrl,
-                              hint: 'BMDC-A-XXXXX',
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _field(
-                              label: 'Experience',
-                              ctrl: _expCtrl,
-                              hint: 'Years',
-                              type: TextInputType.number,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      _field(
-                        label: 'Hospital Affiliation',
-                        ctrl: _hospitalCtrl,
-                        hint: 'e.g. Square Hospitals Ltd.',
-                      ),
-                      _field(
-                        label: 'Chamber Address',
-                        ctrl: _chamberCtrl,
-                        hint: 'Chamber room & location',
-                      ),
-                      _field(
-                        label: 'Assistant Desk Phone',
-                        ctrl: _assistantCtrl,
-                        hint: '+880 17XX-XXXXXX',
-                        type: TextInputType.phone,
-                      ),
-                      _field(
-                        label: 'About / Biography',
-                        ctrl: _bioCtrl,
-                        hint: 'Brief summary of your clinical background',
-                        maxLines: 3,
-                      ),
-                    ],
+                    if (!_isDoctor) ..._patientFields() else ..._doctorFields(),
                   ],
                 ),
               ),
             ),
 
-            // Sticky Full-Width Save Button (matching reference!)
+            // sticky save button
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _saving ? null : _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent),
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                        )
-                      : const Text('Save Changes'),
+                  child: _saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)) : const Text('Save Changes'),
                 ),
               ),
             ),
-          ],
+          ]),
         ),
-      ),
       ),
     );
   }
-}
 
-class _SuccessSparklePainter extends CustomPainter {
-  final Color accent;
-  _SuccessSparklePainter({required this.accent});
+  // patient er gender, address, vitals & emergency info
+  List<Widget> _patientFields() => [
+        _label('Gender'),
+        Row(
+          children: ['Male', 'Female', 'Other'].map((g) {
+            final sel = _gender == g;
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(right: g == 'Other' ? 0 : 8),
+                child: GestureDetector(
+                  onTap: () => setState(() => _gender = g),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(color: sel ? kInkBlack : kCard, borderRadius: BorderRadius.circular(18), border: Border.all(color: sel ? kInkBlack : kBorder)),
+                    child: Text(g, textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : kTextDark)),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
+        _field('Home Address', _addrCtrl, hint: 'Enter your address'),
+        const SizedBox(height: 6),
+        Text('Vitals & Emergency ID', style: AppTheme.sectionTitle()),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _label('Blood'),
+              DropdownButtonFormField<String>(
+                initialValue: _bloodGroup,
+                decoration: _dec(),
+                items: _bloodGroups.map((b) => DropdownMenuItem(value: b, child: Text(b))).toList(),
+                onChanged: (v) => setState(() => _bloodGroup = v ?? 'O+'),
+              ),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: _field('Height (cm)', _heightCtrl, hint: '170', type: TextInputType.number)),
+          const SizedBox(width: 10),
+          Expanded(child: _field('Weight (kg)', _weightCtrl, hint: '68', type: TextInputType.number)),
+        ]),
+        _field('Emergency Contact Name', _ecNameCtrl, hint: 'Family member or friend'),
+        Row(children: [
+          Expanded(child: _field('Relationship', _ecRelCtrl, hint: 'e.g. Father')),
+          const SizedBox(width: 10),
+          Expanded(child: _field('Emergency Phone', _ecPhoneCtrl, hint: '017XXXXXXXX', type: TextInputType.phone)),
+        ]),
+      ];
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final dots = [
-      (Offset(cx - 52, cy - 22), accent.withValues(alpha: 0.45), 4.0),
-      (Offset(cx + 50, cy - 24), accent.withValues(alpha: 0.35), 3.2),
-      (Offset(cx - 46, cy + 26), accent.withValues(alpha: 0.28), 2.8),
-      (Offset(cx + 54, cy + 18), accent.withValues(alpha: 0.45), 3.8),
-      (Offset(cx - 18, cy - 40), accent.withValues(alpha: 0.25), 2.5),
-      (Offset(cx + 26, cy + 36), accent.withValues(alpha: 0.3), 2.5),
+  // doctor er specialty, license, chamber address ar interactive map pin card
+  List<Widget> _doctorFields() {
+    final pinPoint = (_chamberLat != null && _chamberLng != null)
+        ? LatLng(_chamberLat!, _chamberLng!)
+        : (_doc != null ? chamberLatLngFor(_doc!) : kDefaultChamberCenter);
+    final isPinned = _chamberLat != null && _chamberLng != null;
+
+    return [
+      const SizedBox(height: 6),
+      Text('Clinical & Chamber Details', style: AppTheme.sectionTitle()),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('Specialty'),
+          DropdownButtonFormField<String>(
+            initialValue: _specialty,
+            decoration: _dec(),
+            items: _specialties.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+            onChanged: (v) => setState(() => _specialty = v ?? _specialties.first),
+          ),
+        ]),
+      ),
+      Row(children: [
+        Expanded(flex: 2, child: _field('License Number', _licenseCtrl, hint: 'BMDC-A-XXXXX', validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null)),
+        const SizedBox(width: 10),
+        Expanded(child: _field('Experience', _expCtrl, hint: 'Years', type: TextInputType.number)),
+      ]),
+      _field('Hospital Affiliation', _hospitalCtrl, hint: 'e.g. Mount Adora Hospital'),
+      _field('Chamber Address', _chamberCtrl, hint: 'Search on map or type address'),
+
+      // chamber map pin preview — tap korle real place search & pin picker khule
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            _label('Chamber Map Pin'),
+            const Spacer(),
+            StatusPill(label: isPinned ? 'Pinned' : 'Default Area', bg: isPinned ? kBgSuccess : kPrimaryBlueSoft, fg: isPinned ? kTextSuccess : kPrimaryBlue),
+          ]),
+          ChamberMapPreview(
+            point: pinPoint,
+            title: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : 'Chamber',
+            doctorPhotoPath: _photoPath,
+            height: 156,
+            interactive: false,
+            actionLabel: isPinned ? 'Change Pin' : 'Search & Pin',
+            onExpandTap: _pickChamberPin,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isPinned ? 'Pinned at ${formatCoordinates(pinPoint)}' : 'Tap map to search a real hospital or drop your chamber pin.',
+            style: const TextStyle(fontSize: 12, color: kTextMuted),
+          ),
+        ]),
+      ),
+
+      _field('Assistant Desk Phone', _assistantCtrl, hint: '+880 17XX-XXXXXX', type: TextInputType.phone),
+      _field('About / Biography', _bioCtrl, hint: 'Brief summary of your clinical background', maxLines: 3),
     ];
-    for (final (pos, color, r) in dots) {
-      canvas.drawCircle(pos, r, Paint()..color = color);
-    }
   }
-
-  @override
-  bool shouldRepaint(covariant _SuccessSparklePainter old) => old.accent != accent;
 }

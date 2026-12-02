@@ -31,6 +31,8 @@ class UserProfile {
   final int? yearsOfExperience;
   final String? hospitalAffiliation;
   final String? chamberAddress;
+  final double? chamberLat;
+  final double? chamberLng;
   final String? assistantPhone;
 
   const UserProfile({
@@ -48,6 +50,8 @@ class UserProfile {
     this.yearsOfExperience,
     this.hospitalAffiliation,
     this.chamberAddress,
+    this.chamberLat,
+    this.chamberLng,
     this.assistantPhone,
   });
 }
@@ -159,6 +163,8 @@ class FakeAuthService implements AuthService {
       yearsOfExperience: 8,
       hospitalAffiliation: 'Sylhet City Medical Center',
       chamberAddress: 'Sunrise Diagnostic Complex, Ambarkhana, Sylhet',
+      chamberLat: 24.9045,
+      chamberLng: 91.8707,
       assistantPhone: '+880 1700-000104',
     ));
     clinicStore.verifyDoctor(doctorId);
@@ -354,6 +360,8 @@ class FakeAuthService implements AuthService {
           specialty: profile.specialty,
           licenseNumber: profile.licenseNumber,
           chamberAddress: profile.chamberAddress,
+          chamberLat: profile.chamberLat,
+          chamberLng: profile.chamberLng,
           assistantPhone: profile.assistantPhone,
           biography: profile.biography,
           qualifications: profile.qualifications,
@@ -460,6 +468,8 @@ class FirebaseAuthService implements AuthService {
           'licenseNumber': profile.licenseNumber?.trim(),
           'profilePhotoPath': profile.profilePhotoPath ?? '',
           'chamberAddress': profile.chamberAddress ?? '',
+          if (profile.chamberLat != null) 'chamberLat': profile.chamberLat,
+          if (profile.chamberLng != null) 'chamberLng': profile.chamberLng,
           'assistantPhone': profile.assistantPhone ?? '',
           'hospitalAffiliation': profile.hospitalAffiliation ?? '',
           'yearsOfExperience': profile.yearsOfExperience ?? 0,
@@ -650,6 +660,8 @@ class FirebaseAuthService implements AuthService {
             'profilePhotoPath': profile.profilePhotoPath,
           if (profile.chamberAddress != null)
             'chamberAddress': profile.chamberAddress,
+          if (profile.chamberLat != null) 'chamberLat': profile.chamberLat,
+          if (profile.chamberLng != null) 'chamberLng': profile.chamberLng,
           if (profile.assistantPhone != null)
             'assistantPhone': profile.assistantPhone,
           if (profile.hospitalAffiliation != null)
@@ -669,6 +681,8 @@ class FirebaseAuthService implements AuthService {
             licenseNumber: profile.licenseNumber,
             profilePhotoPath: profile.profilePhotoPath,
             chamberAddress: profile.chamberAddress,
+            chamberLat: profile.chamberLat,
+            chamberLng: profile.chamberLng,
             assistantPhone: profile.assistantPhone,
             hospitalAffiliation: profile.hospitalAffiliation,
             biography: profile.biography,

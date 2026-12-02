@@ -60,6 +60,8 @@ class ClinicStore {
         yearsOfExperience: 10,
         hospitalAffiliation: 'Mount Adora Hospital',
         chamberAddress: 'HealthPoint Diagnostic Center, 2nd Floor, Zindabazar, Sylhet, Bangladesh',
+        chamberLat: 24.8949,
+        chamberLng: 91.8687,
         assistantPhone: '+880 1700-000101',
       ),
       const Doctor(
@@ -71,6 +73,8 @@ class ClinicStore {
         yearsOfExperience: 7,
         hospitalAffiliation: 'Sylhet City Care Clinic',
         chamberAddress: 'City Care Medical Complex, 3rd Floor, Kajolshah, Sylhet, Bangladesh',
+        chamberLat: 24.8989,
+        chamberLng: 91.8558,
         assistantPhone: '+880 1700-000102',
       ),
       const Doctor(
@@ -82,6 +86,8 @@ class ClinicStore {
         yearsOfExperience: 9,
         hospitalAffiliation: 'Green Life Skin Center',
         chamberAddress: 'Green Life Consultation Center, 4th Floor, Subhanighat, Sylhet, Bangladesh',
+        chamberLat: 24.8914,
+        chamberLng: 91.8781,
         assistantPhone: '+880 1700-000103',
       ),
     ];
@@ -141,6 +147,8 @@ class ClinicStore {
         licenseNumber: data['licenseNumber'] as String? ?? '',
         profilePhotoPath: data['profilePhotoPath'] as String? ?? '',
         chamberAddress: data['chamberAddress'] as String? ?? '',
+        chamberLat: (data['chamberLat'] as num?)?.toDouble(),
+        chamberLng: (data['chamberLng'] as num?)?.toDouble(),
         assistantPhone: data['assistantPhone'] as String? ?? '',
         hospitalAffiliation: data['hospitalAffiliation'] as String? ?? '',
         biography: data['biography'] as String? ?? '',

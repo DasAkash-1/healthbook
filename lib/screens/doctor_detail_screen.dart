@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/chamber_map.dart';
 import 'my_appointments_screen.dart';
 import 'payment_checkout_screen.dart';
 
@@ -421,6 +422,84 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 13.5, color: kTextSub, height: 1.5),
                         ),
+                        const SizedBox(height: 22),
+
+                        // Interactive In-App Chamber Location Map
+                        Builder(builder: (_) {
+                          final chamberPoint = chamberLatLngFor(doc);
+                          final chamberLabel = doc.chamberAddress.trim().isNotEmpty
+                              ? doc.chamberAddress.trim()
+                              : (doc.hospitalAffiliation.trim().isNotEmpty
+                                  ? doc.hospitalAffiliation.trim()
+                                  : 'Sylhet Medical Chamber');
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text('Chamber Location', style: AppTheme.sectionTitle()),
+                                  const Spacer(),
+                                  GestureDetector(
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ChamberMapViewerScreen(
+                                          doctor: doc,
+                                          point: chamberPoint,
+                                        ),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Full map',
+                                      style: TextStyle(
+                                        color: kPrimaryBlue,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  const Icon(CupertinoIcons.location_solid,
+                                      size: 13.5, color: kPrimaryBlue),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      chamberLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: kTextSub,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              ChamberMapPreview(
+                                point: chamberPoint,
+                                title: doc.name,
+                                doctorPhotoPath: doc.profilePhotoPath,
+                                height: 184,
+                                interactive: true,
+                                onExpandTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ChamberMapViewerScreen(
+                                      doctor: doc,
+                                      point: chamberPoint,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
                         const SizedBox(height: 22),
 
                         if (!verified)
