@@ -45,6 +45,8 @@ class AppUser {
   final String? profilePhotoPath; // local file path ba base64 data URI
   final String? gender;
   final String? homeAddress;
+  final double? homeLat;
+  final double? homeLng;
   final bool emailVerified;
 
   const AppUser({
@@ -57,6 +59,8 @@ class AppUser {
     this.profilePhotoPath,
     this.gender,
     this.homeAddress,
+    this.homeLat,
+    this.homeLng,
     this.emailVerified = true,
   });
 
@@ -68,6 +72,8 @@ class AppUser {
     String? profilePhotoPath,
     String? gender,
     String? homeAddress,
+    double? homeLat,
+    double? homeLng,
     bool? emailVerified,
   }) {
     return AppUser(
@@ -80,9 +86,13 @@ class AppUser {
       profilePhotoPath: profilePhotoPath ?? this.profilePhotoPath,
       gender: gender ?? this.gender,
       homeAddress: homeAddress ?? this.homeAddress,
+      homeLat: homeLat ?? this.homeLat,
+      homeLng: homeLng ?? this.homeLng,
       emailVerified: emailVerified ?? this.emailVerified,
     );
   }
+
+  bool get hasHomeCoordinates => homeLat != null && homeLng != null;
 }
 
 // doctor directory te dekhanor jonno Doctor model

@@ -11,9 +11,7 @@ import '../utils/app_colors.dart';
 import 'app_ui.dart';
 
 export '../screens/chamber_picker_screen.dart';
-
-// default map center: Sylhet City
-const LatLng kDefaultChamberCenter = LatLng(24.8949, 91.8687);
+export '../services/location_store.dart';
 
 // Free OpenStreetMap tiles (kono API key lage na).
 // CARTO free key thakle ei line change kore diyo:
@@ -24,112 +22,24 @@ const String kHealthbookTileUrl =
     'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5ji9_1_1c742a6bc17f8b05e8535901';
 const String kHealthbookUserAgent = 'app.healthbook.sylhet';
 
-// address theke Sylhet/BD area guess korar lookup table
-const _kAreaLookup = {
-  'kajolshah': LatLng(24.8989, 91.8558),
-  'subhanighat': LatLng(24.8914, 91.8781),
-  'ambarkhana': LatLng(24.9045, 91.8707),
-  'amberkhana': LatLng(24.9045, 91.8707),
-  'chouhatta': LatLng(24.8975, 91.8701),
-  'rikabi': LatLng(24.8967, 91.8624),
-  'mirabazar': LatLng(24.8962, 91.8805),
-  'shibganj': LatLng(24.8966, 91.8891),
-  'modina': LatLng(24.9108, 91.8484),
-  'sunamganj': LatLng(25.0658, 91.3950),
-  'dhanmondi': LatLng(23.7461, 90.3742),
-  'gulshan': LatLng(23.7925, 90.4078),
-  'uttara': LatLng(23.8759, 90.3795),
-  'dhaka': LatLng(23.7509, 90.3935),
-  'chattogram': LatLng(22.3569, 91.7832),
-};
-
-//
-//
-////
-////
-//// nearest dr search
-const _dist = Distance();
-
-// user ar doctor er chamber er distance km e ber kore (Haversine formula)
-double distanceKm(LatLng user, Doctor doc) =>
-    _dist.as(LengthUnit.Meter, user, chamberLatLngFor(doc)) / 1000.0;
-
-// distance dekhanor jonno sundor text (e.g. "650 m" ba "1.4 km")
-String formatDistance(double km) =>
-    km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(1)} km';
-
-// sob doctor k shortest distance onujayi sort kore dey
-List<Doctor> sortByNearest(List<Doctor> docs, LatLng user) =>
-    [...docs]..sort((a, b) => distanceKm(user, a).compareTo(distanceKm(user, b)));
-
-
-// address text theke Sylhet/BD area er coordinate ber kore
-LatLng latLngForAddress(String? address) {
-  final addr = (address ?? '').toLowerCase();
-  for (final e in _kAreaLookup.entries) {
-    if (addr.contains(e.key)) return e.value;
-  }
-  return kDefaultChamberCenter;
-}
-
-// doctor er exact lat/lng thakle seta dey, naile address dekhe area ber kore
-LatLng chamberLatLngFor(Doctor doc) {
-  if (doc.hasChamberCoordinates) return LatLng(doc.chamberLat!, doc.chamberLng!);
-  final base = latLngForAddress('${doc.chamberAddress} ${doc.hospitalAffiliation}');
-  // ek area te onek doctor thakle pin overlap na howar jonno choto offset
-  final h = doc.id.hashCode;
-  return LatLng(
-    base.latitude + (((h & 0xFF) / 255.0) - 0.5) * 0.0026,
-    base.longitude + ((((h >> 8) & 0xFF) / 255.0) - 0.5) * 0.0026,
-  );
-}
-
-
-
-// map e user er current location dekhanor blue dot marker
-class UserLocationDot extends StatelessWidget {
-  const UserLocationDot({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 22,
-    height: 22,
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: kPrimaryBlue.withValues(alpha: 0.22), shape: BoxShape.circle),
-    child: Container(
-      decoration: BoxDecoration(
-        color: kPrimaryBlue,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2.2),
-      ),
-    ),
-  );
-}
-
-
-
-////
-////
-//
-
 String formatCoordinates(LatLng p) =>
     '${p.latitude.abs().toStringAsFixed(4)}° ${p.latitude >= 0 ? 'N' : 'S'}, '
-        '${p.longitude.abs().toStringAsFixed(4)}° ${p.longitude >= 0 ? 'E' : 'W'}';
+    '${p.longitude.abs().toStringAsFixed(4)}° ${p.longitude >= 0 ? 'E' : 'W'}';
 
 // sob map screen er common tile layer
 TileLayer healthbookTileLayer() => TileLayer(
-  urlTemplate: kHealthbookTileUrl,
-  userAgentPackageName: kHealthbookUserAgent,
-  maxNativeZoom: 19,
-);
+      urlTemplate: kHealthbookTileUrl,
+      userAgentPackageName: kHealthbookUserAgent,
+      maxNativeZoom: 19,
+    );
 
 // map er upore floating white card style
 BoxDecoration mapFloatDecoration({double radius = 24}) => BoxDecoration(
-  color: kCard,
-  borderRadius: BorderRadius.circular(radius),
-  border: Border.all(color: kBorder),
-  boxShadow: [BoxShadow(color: kInkBlack.withValues(alpha: 0.09), blurRadius: 16, offset: const Offset(0, 5))],
-);
+      color: kCard,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: kBorder),
+      boxShadow: [BoxShadow(color: kInkBlack.withValues(alpha: 0.09), blurRadius: 16, offset: const Offset(0, 5))],
+    );
 
 // map er +/- zoom buttons
 Widget mapZoomControls(MapController ctrl) {
@@ -172,7 +82,46 @@ Future<void> openChamberDirections(BuildContext ctx, {required LatLng point, Str
   }
 }
 
+// iOS / Google Maps standard blue beacon marker (translucent accuracy halo + white ring + blue dot)
+class UserLocationDot extends StatelessWidget {
+  const UserLocationDot({super.key});
 
+  static const _iosBlue = Color(0xFF007AFF);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 40,
+        height: 40,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // accuracy halo ring
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: _iosBlue.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+                border: Border.all(color: _iosBlue.withValues(alpha: 0.28), width: 1),
+              ),
+            ),
+            // crisp white rim + soft shadow + solid blue core
+            Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                color: _iosBlue,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.26), blurRadius: 6, offset: const Offset(0, 2)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
 
 // doctor avatar ba location icon wala custom map pin
 class DoctorMapPin extends StatelessWidget {
@@ -240,10 +189,10 @@ class MapAttributionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(8), border: Border.all(color: kBorder)),
-    child: const Text('© OpenStreetMap', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: kTextSub)),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(8), border: Border.all(color: kBorder)),
+        child: const Text('© OpenStreetMap', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: kTextSub)),
+      );
 }
 
 // Doctor Details ar Edit Profile er choto rounded map card

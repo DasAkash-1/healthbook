@@ -6,6 +6,7 @@ import '../models/app_models.dart';
 import '../models/medical_history.dart';
 import 'clinic_store.dart';
 import 'clinical_sync_service.dart';
+import 'location_store.dart';
 import 'medical_history_store.dart';
 
 // true thakle demo mode (local memory) e cholbe - Firebase ready hole false kore diba!
@@ -26,6 +27,8 @@ class UserProfile {
   final String? profilePhotoPath;
   final String? gender;
   final String? homeAddress;
+  final double? homeLat;
+  final double? homeLng;
   final String? biography;
   final List<String>? qualifications;
   final int? yearsOfExperience;
@@ -45,6 +48,8 @@ class UserProfile {
     this.profilePhotoPath,
     this.gender,
     this.homeAddress,
+    this.homeLat,
+    this.homeLng,
     this.biography,
     this.qualifications,
     this.yearsOfExperience,
@@ -244,6 +249,8 @@ class FakeAuthService implements AuthService {
       profilePhotoPath: profile.profilePhotoPath,
       gender: profile.gender,
       homeAddress: profile.homeAddress,
+      homeLat: profile.homeLat,
+      homeLng: profile.homeLng,
     );
     _accounts[key] = _Account(password: password, user: user);
 
@@ -287,6 +294,7 @@ class FakeAuthService implements AuthService {
       throw AuthException('Incorrect email or password.');
     }
     _current = account.user;
+    locationStore.syncFromUser(account.user);
     return account.user;
   }
 
@@ -342,9 +350,14 @@ class FakeAuthService implements AuthService {
       profilePhotoPath: profile.profilePhotoPath ?? account.user.profilePhotoPath,
       gender: profile.gender ?? account.user.gender,
       homeAddress: profile.homeAddress ?? account.user.homeAddress,
+      homeLat: profile.homeLat ?? account.user.homeLat,
+      homeLng: profile.homeLng ?? account.user.homeLng,
     );
     _accounts[key] = _Account(password: account.password, user: updatedUser);
-    if (_current?.id == key) _current = updatedUser;
+    if (_current?.id == key) {
+      _current = updatedUser;
+      locationStore.syncFromUser(updatedUser);
+    }
 
     if (account.user.role == UserRole.doctor) {
       final existing = clinicStore.doctorById(key);
@@ -378,7 +391,10 @@ class FakeAuthService implements AuthService {
   }
 
   @override
-  void logout() => _current = null;
+  void logout() {
+    locationStore.reset();
+    _current = null;
+  }
 }
 
 // ---------------- LIVE FIREBASE + FIRESTORE AUTH SERVICE ----------------
@@ -439,6 +455,8 @@ class FirebaseAuthService implements AuthService {
         'profilePhotoPath': profile.profilePhotoPath ?? '',
         'gender': profile.gender ?? '',
         'homeAddress': profile.homeAddress ?? '',
+        if (profile.homeLat != null) 'homeLat': profile.homeLat,
+        if (profile.homeLng != null) 'homeLng': profile.homeLng,
         'specialty': profile.specialty,
         'licenseNumber': profile.licenseNumber?.trim(),
         if (history != null)
@@ -531,10 +549,13 @@ class FirebaseAuthService implements AuthService {
       profilePhotoPath: data['profilePhotoPath'] as String?,
       gender: data['gender'] as String?,
       homeAddress: data['homeAddress'] as String?,
+      homeLat: (data['homeLat'] as num?)?.toDouble(),
+      homeLng: (data['homeLng'] as num?)?.toDouble(),
     );
 
     // Set current user first so ClinicalSyncService knows who is signed in
     _current = user;
+    locationStore.syncFromUser(user);
     clinicalSyncService.initHooks();
     clinicStore.clearLiveAppointments();
     clinicalSyncService.clearLiveCache();
@@ -578,6 +599,7 @@ class FirebaseAuthService implements AuthService {
   void logout() {
     clinicStore.clearLiveAppointments();
     clinicalSyncService.clearLiveCache();
+    locationStore.reset();
     _auth.signOut();
     _current = null;
   }
@@ -643,6 +665,8 @@ class FirebaseAuthService implements AuthService {
           'profilePhotoPath': profile.profilePhotoPath,
         if (profile.gender != null) 'gender': profile.gender,
         if (profile.homeAddress != null) 'homeAddress': profile.homeAddress,
+        if (profile.homeLat != null) 'homeLat': profile.homeLat,
+        if (profile.homeLng != null) 'homeLng': profile.homeLng,
         if (role == UserRole.doctor) ...{
           if (profile.specialty != null) 'specialty': profile.specialty,
           if (profile.licenseNumber != null)
@@ -702,7 +726,10 @@ class FirebaseAuthService implements AuthService {
         profilePhotoPath: profile.profilePhotoPath,
         gender: profile.gender,
         homeAddress: profile.homeAddress,
+        homeLat: profile.homeLat,
+        homeLng: profile.homeLng,
       );
+      locationStore.syncFromUser(_current);
     } on FirebaseException catch (e) {
       throw AuthException('Could not update profile (${e.code}).');
     }

@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart' hide Path;
 
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
@@ -14,7 +13,7 @@ import '../widgets/app_ui.dart';
 import '../widgets/chamber_map.dart';
 import 'doctor_detail_screen.dart';
 
-// Specialist Directory — List, Map ar Nearest Doctor filter (zero extra package)
+// Specialist Directory — List, Map ar Nearest Doctor filter (locationStore e save thake)
 class DoctorDirectoryScreen extends StatefulWidget {
   final String? initialSpecialty;
   const DoctorDirectoryScreen({super.key, this.initialSpecialty});
@@ -31,33 +30,35 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
   bool _mapView = false;
   String? _selectedId;
 
-  // user er location (default: saved homeAddress ba Zindabazar, Sylhet)
-  late LatLng _userPoint;
-  late String _userLabel;
-
   @override
   void initState() {
     super.initState();
     _specialty = widget.initialSpecialty;
-    final home = authService.currentUser?.homeAddress?.trim() ?? '';
-    _userPoint = latLngForAddress(home);
-    _userLabel = home.isNotEmpty ? home : 'Zindabazar, Sylhet';
+    // profile location load kore (same user hole custom search location reset kore na)
+    locationStore.syncFromUser(authService.currentUser);
   }
 
-  // existing ChamberLocationPickerScreen reuse kore user er location change kore
+  // Search tab theke custom location pick kore (screen change holeo locationStore e thake)
   Future<void> _pickMyLocation() async {
     final res = await Navigator.push<ChamberPickResult>(
       context,
-      MaterialPageRoute(builder: (_) => ChamberLocationPickerScreen(initialPoint: _userPoint, initialAddress: _userLabel)),
+      MaterialPageRoute(
+        builder: (_) => ChamberLocationPickerScreen(
+          initialPoint: locationStore.activePoint,
+          initialAddress: locationStore.activeLabel,
+        ),
+      ),
     );
     if (res == null || !mounted) return;
+    final label = (res.address?.trim().isNotEmpty == true)
+        ? res.address!.trim()
+        : formatCoordinates(res.point);
     setState(() {
-      _userPoint = res.point;
-      _userLabel = (res.address?.trim().isNotEmpty == true) ? res.address!.trim() : formatCoordinates(res.point);
+      locationStore.setSearchLocation(res.point, label);
       _tab = 2; // location set korlei auto Nearest e sort hobe
     });
     if (_mapView) {
-      try { _mapCtrl.move(_userPoint, 14.2); } catch (_) {}
+      try { _mapCtrl.move(locationStore.activePoint, 14.2); } catch (_) {}
     }
   }
 
@@ -84,10 +85,11 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final userPoint = locationStore.activePoint;
     final found = clinicStore.searchDoctors(query: _query, specialty: _specialty, availableOnly: _tab == 1);
     // Nearest tab e thakle shortest distance onujayi sort, naile verified age
     final doctors = _tab == 2
-        ? sortByNearest(found, _userPoint)
+        ? sortByNearest(found, userPoint)
         : [...found.where((d) => clinicStore.isVerified(d.id)), ...found.where((d) => !clinicStore.isVerified(d.id))];
     final verifiedAll = clinicStore.doctors.where((d) => clinicStore.isVerified(d.id)).toList();
     final selectedDoc = doctors.isEmpty ? null : doctors.firstWhere((d) => d.id == _selectedId, orElse: () => doctors.first);
@@ -146,7 +148,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                   ),
                 ),
 
-                // user er current location strip (tap korle map theke location set kora jay)
+                // user er active location strip (custom pick korle screen change holeo thake)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: GestureDetector(
@@ -158,8 +160,20 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                         const Icon(CupertinoIcons.location_fill, size: 14, color: kPrimaryBlue),
                         const SizedBox(width: 7),
                         Expanded(
-                          child: Text('Near $_userLabel', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextDark)),
+                          child: Text('Near ${locationStore.activeLabel}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextDark)),
                         ),
+                        if (locationStore.isCustom) ...[
+                          GestureDetector(
+                            onTap: () {
+                              setState(() => locationStore.useProfileLocation());
+                              if (_mapView) {
+                                try { _mapCtrl.move(locationStore.activePoint, 14.2); } catch (_) {}
+                              }
+                            },
+                            child: const Text('My Home', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kTextSub)),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
                         const Text('Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kPrimaryBlue)),
                       ]),
                     ),
@@ -239,20 +253,20 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 Expanded(
                   child: doctors.isEmpty
                       ? EmptyStateBox(
-                    icon: CupertinoIcons.search,
-                    title: 'No specialists found',
-                    subtitle: 'Try another search keyword or clear filters.',
-                    actionLabel: 'Reset',
-                    onAction: () => setState(() { _query = ''; _specialty = null; _tab = 0; }),
-                  )
+                          icon: CupertinoIcons.search,
+                          title: 'No specialists found',
+                          subtitle: 'Try another search keyword or clear filters.',
+                          actionLabel: 'Reset',
+                          onAction: () => setState(() { _query = ''; _specialty = null; _tab = 0; }),
+                        )
                       : (_mapView
-                      ? _mapSection(doctors, selectedDoc)
-                      : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
-                    itemCount: doctors.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 14),
-                    itemBuilder: (_, i) => _doctorCard(doctors[i], isClosest: _tab == 2 && i == 0),
-                  )),
+                          ? _mapSection(doctors, selectedDoc)
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
+                              itemCount: doctors.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 14),
+                              itemBuilder: (_, i) => _doctorCard(doctors[i], isClosest: _tab == 2 && i == 0),
+                            )),
                 ),
               ],
             ),
@@ -262,9 +276,10 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     );
   }
 
-  // multi-pin interactive map view (user er blue dot + doctor pins)
+  // multi-pin interactive map view (user er iOS blue beacon + doctor pins)
   Widget _mapSection(List<Doctor> doctors, Doctor? selected) {
-    final center = selected != null ? chamberLatLngFor(selected) : _userPoint;
+    final userPoint = locationStore.activePoint;
+    final center = selected != null ? chamberLatLngFor(selected) : userPoint;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Container(
@@ -286,8 +301,8 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 children: [
                   healthbookTileLayer(),
                   MarkerLayer(markers: [
-                    // user er location dot
-                    Marker(point: _userPoint, width: 24, height: 24, child: const UserLocationDot()),
+                    // user er standard iOS/Google blue beacon
+                    Marker(point: userPoint, width: 40, height: 40, child: const UserLocationDot()),
                     // doctor chamber pins
                     for (final d in doctors)
                       Marker(
@@ -331,7 +346,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     final verified = clinicStore.isVerified(doc.id);
     final slots = verified ? _nextSlots(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : 800.0;
-    final km = formatDistance(distanceKm(_userPoint, doc));
+    final km = formatDistance(distanceKm(locationStore.activePoint, doc));
 
     return GestureDetector(
       onTap: verified ? () => _openDoctor(doc) : null,
@@ -372,7 +387,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     final verified = clinicStore.isVerified(doc.id);
     final slots = verified ? _nextSlots(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : null;
-    final km = formatDistance(distanceKm(_userPoint, doc));
+    final km = formatDistance(distanceKm(locationStore.activePoint, doc));
 
     return Container(
       decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(24), border: Border.all(color: isClosest ? kPrimaryBlue : kBorder.withValues(alpha: 0.75))),
@@ -428,33 +443,33 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
   }
 
   Widget _pill(String label, Color bg, Color fg) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
-    child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
-  );
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
+        child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
+      );
 
   Widget _seg(String text, bool active, VoidCallback onTap) => Expanded(
-    child: GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(color: active ? kInkBlack : Colors.transparent, borderRadius: BorderRadius.circular(24)),
-        child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
-      ),
-    ),
-  );
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(color: active ? kInkBlack : Colors.transparent, borderRadius: BorderRadius.circular(24)),
+            child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
+          ),
+        ),
+      );
 
   Widget _chip(String label, bool sel, VoidCallback onTap) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: sel ? kPrimaryBlue : kCanvas, borderRadius: BorderRadius.circular(20), border: Border.all(color: sel ? kPrimaryBlue : kBorder)),
-        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : kTextDark)),
-      ),
-    ),
-  );
+        padding: const EdgeInsets.only(right: 8),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: sel ? kPrimaryBlue : kCanvas, borderRadius: BorderRadius.circular(20), border: Border.all(color: sel ? kPrimaryBlue : kBorder)),
+            child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : kTextDark)),
+          ),
+        ),
+      );
 }

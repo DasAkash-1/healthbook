@@ -55,6 +55,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String _gender = 'Other';
   String _bloodGroup = 'O+';
   String _specialty = 'General Practice';
+  double? _homeLat;
+  double? _homeLng;
   double? _chamberLat;
   double? _chamberLng;
   bool _saving = false;
@@ -95,6 +97,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _assistantCtrl.text = d?.assistantPhone ?? '';
     _expCtrl.text = (d?.yearsOfExperience ?? 0) > 0 ? '${d!.yearsOfExperience}' : '';
     _bioCtrl.text = d?.biography ?? '';
+    _homeLat = u.homeLat;
+    _homeLng = u.homeLng;
     _chamberLat = d?.chamberLat;
     _chamberLng = d?.chamberLng;
   }
@@ -120,25 +124,70 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (picked != null && mounted) setState(() { _dob = picked; _dobCtrl.text = _fmtDob(picked); });
   }
 
-  // map theke chamber pin + real address pick kore auto-fill kore
-  Future<void> _pickChamberPin() async {
-    final initial = (_chamberLat != null && _chamberLng != null)
-        ? LatLng(_chamberLat!, _chamberLng!)
-        : (_doc != null ? chamberLatLngFor(_doc!) : kDefaultChamberCenter);
+  // map theke location pin + real address pick kore auto-fill kore (patient & doctor duitar jonnoi)
+  Future<void> _pickLocationPin({required bool isChamber}) async {
+    final lat = isChamber ? _chamberLat : _homeLat;
+    final lng = isChamber ? _chamberLng : _homeLng;
+    final ctrl = isChamber ? _chamberCtrl : _addrCtrl;
+    final fallback = isChamber
+        ? (_doc != null ? chamberLatLngFor(_doc!) : kDefaultChamberCenter)
+        : latLngForAddress(_addrCtrl.text);
+    final initial = (lat != null && lng != null) ? LatLng(lat, lng) : fallback;
 
     final res = await Navigator.push<ChamberPickResult>(
       context,
-      MaterialPageRoute(builder: (_) => ChamberLocationPickerScreen(initialPoint: initial, initialAddress: _chamberCtrl.text.trim())),
+      MaterialPageRoute(builder: (_) => ChamberLocationPickerScreen(initialPoint: initial, initialAddress: ctrl.text.trim())),
     );
-    if (res != null && mounted) {
-      setState(() {
+    if (res == null || !mounted) return;
+    setState(() {
+      if (isChamber) {
         _chamberLat = res.point.latitude;
         _chamberLng = res.point.longitude;
-        if (res.address != null && res.address!.trim().isNotEmpty) {
-          _chamberCtrl.text = res.address!.trim();
-        }
-      });
-    }
+      } else {
+        _homeLat = res.point.latitude;
+        _homeLng = res.point.longitude;
+      }
+      if (res.address != null && res.address!.trim().isNotEmpty) {
+        ctrl.text = res.address!.trim();
+      }
+    });
+  }
+
+  // patient ar doctor duitar jonnoi same reusable map pin card
+  Widget _locationPinCard({required bool isChamber}) {
+    final lat = isChamber ? _chamberLat : _homeLat;
+    final lng = isChamber ? _chamberLng : _homeLng;
+    final isPinned = lat != null && lng != null;
+    final point = isPinned
+        ? LatLng(lat, lng)
+        : (isChamber ? (_doc != null ? chamberLatLngFor(_doc!) : kDefaultChamberCenter) : latLngForAddress(_addrCtrl.text));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          _label(isChamber ? 'Chamber Map Pin' : 'My Location Pin'),
+          const Spacer(),
+          StatusPill(label: isPinned ? 'Pinned' : 'Default Area', bg: isPinned ? kBgSuccess : kPrimaryBlueSoft, fg: isPinned ? kTextSuccess : kPrimaryBlue),
+        ]),
+        ChamberMapPreview(
+          point: point,
+          title: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : (isChamber ? 'Chamber' : 'Home'),
+          doctorPhotoPath: isChamber ? _photoPath : null,
+          height: 156,
+          interactive: false,
+          actionLabel: isPinned ? 'Change Pin' : 'Search & Pin',
+          onExpandTap: () => _pickLocationPin(isChamber: isChamber),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          isPinned
+              ? 'Pinned at ${formatCoordinates(point)}'
+              : (isChamber ? 'Tap map to search a real hospital or drop your chamber pin.' : 'Tap map to pin your home area for finding nearest doctors.'),
+          style: const TextStyle(fontSize: 12, color: kTextMuted),
+        ),
+      ]),
+    );
   }
 
   void _openQuickActions() {
@@ -182,6 +231,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           profilePhotoPath: _photoPath,
           gender: _isDoctor ? widget.user.gender : _gender,
           homeAddress: _isDoctor ? widget.user.homeAddress : _addrCtrl.text.trim(),
+          homeLat: _isDoctor ? null : _homeLat,
+          homeLng: _isDoctor ? null : _homeLng,
           specialty: _isDoctor ? _specialty : null,
           licenseNumber: _isDoctor ? _licenseCtrl.text.trim() : null,
           hospitalAffiliation: _isDoctor ? _hospitalCtrl.text.trim() : null,
@@ -195,6 +246,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
 
       if (!_isDoctor) {
+        if (_homeLat != null && _homeLng != null) {
+          locationStore.setProfileLocation(LatLng(_homeLat!, _homeLng!), _addrCtrl.text);
+        } else {
+          locationStore.useProfileLocation();
+        }
         final ex = medicalHistoryStore.historyFor(widget.user.id, widget.user.id);
         medicalHistoryStore.save(
           patientId: widget.user.id,
@@ -410,7 +466,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           }).toList(),
         ),
         const SizedBox(height: 16),
-        _field('Home Address', _addrCtrl, hint: 'Enter your address'),
+        _field('Home Address', _addrCtrl, hint: 'Search on map or enter address'),
+        _locationPinCard(isChamber: false),
         const SizedBox(height: 6),
         Text('Vitals & Emergency ID', style: AppTheme.sectionTitle()),
         const SizedBox(height: 12),
@@ -440,13 +497,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ];
 
   // doctor er specialty, license, chamber address ar interactive map pin card
-  List<Widget> _doctorFields() {
-    final pinPoint = (_chamberLat != null && _chamberLng != null)
-        ? LatLng(_chamberLat!, _chamberLng!)
-        : (_doc != null ? chamberLatLngFor(_doc!) : kDefaultChamberCenter);
-    final isPinned = _chamberLat != null && _chamberLng != null;
-
-    return [
+  List<Widget> _doctorFields() => [
       const SizedBox(height: 6),
       Text('Clinical & Chamber Details', style: AppTheme.sectionTitle()),
       const SizedBox(height: 12),
@@ -470,34 +521,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _field('Hospital Affiliation', _hospitalCtrl, hint: 'e.g. Mount Adora Hospital'),
       _field('Chamber Address', _chamberCtrl, hint: 'Search on map or type address'),
 
-      // chamber map pin preview — tap korle real place search & pin picker khule
-      Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            _label('Chamber Map Pin'),
-            const Spacer(),
-            StatusPill(label: isPinned ? 'Pinned' : 'Default Area', bg: isPinned ? kBgSuccess : kPrimaryBlueSoft, fg: isPinned ? kTextSuccess : kPrimaryBlue),
-          ]),
-          ChamberMapPreview(
-            point: pinPoint,
-            title: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : 'Chamber',
-            doctorPhotoPath: _photoPath,
-            height: 156,
-            interactive: false,
-            actionLabel: isPinned ? 'Change Pin' : 'Search & Pin',
-            onExpandTap: _pickChamberPin,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isPinned ? 'Pinned at ${formatCoordinates(pinPoint)}' : 'Tap map to search a real hospital or drop your chamber pin.',
-            style: const TextStyle(fontSize: 12, color: kTextMuted),
-          ),
-        ]),
-      ),
+      _locationPinCard(isChamber: true),
 
       _field('Assistant Desk Phone', _assistantCtrl, hint: '+880 17XX-XXXXXX', type: TextInputType.phone),
       _field('About / Biography', _bioCtrl, hint: 'Brief summary of your clinical background', maxLines: 3),
     ];
-  }
 }
