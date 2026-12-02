@@ -19,8 +19,9 @@ const LatLng kDefaultChamberCenter = LatLng(24.8949, 91.8687);
 // CARTO free key thakle ei line change kore diyo:
 // 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png?key=YOUR_KEY'
 //
-//
-const String kHealthbookTileUrl = 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5ji9_1_1c742a6bc17f8b05e8535901';
+// 'https://tile.openstreetmap.org/){z}/{x}/{y}.png'- openstreetmap defaul;t er
+const String kHealthbookTileUrl =
+    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5ji9_1_1c742a6bc17f8b05e8535901';
 const String kHealthbookUserAgent = 'app.healthbook.sylhet';
 
 // address theke Sylhet/BD area guess korar lookup table
@@ -60,22 +61,22 @@ LatLng chamberLatLngFor(Doctor doc) {
 
 String formatCoordinates(LatLng p) =>
     '${p.latitude.abs().toStringAsFixed(4)}° ${p.latitude >= 0 ? 'N' : 'S'}, '
-    '${p.longitude.abs().toStringAsFixed(4)}° ${p.longitude >= 0 ? 'E' : 'W'}';
+        '${p.longitude.abs().toStringAsFixed(4)}° ${p.longitude >= 0 ? 'E' : 'W'}';
 
 // sob map screen er common tile layer
 TileLayer healthbookTileLayer() => TileLayer(
-      urlTemplate: kHealthbookTileUrl,
-      userAgentPackageName: kHealthbookUserAgent,
-      maxNativeZoom: 19,
-    );
+  urlTemplate: kHealthbookTileUrl,
+  userAgentPackageName: kHealthbookUserAgent,
+  maxNativeZoom: 19,
+);
 
 // map er upore floating white card style
 BoxDecoration mapFloatDecoration({double radius = 24}) => BoxDecoration(
-      color: kCard,
-      borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: kBorder),
-      boxShadow: [BoxShadow(color: kInkBlack.withValues(alpha: 0.09), blurRadius: 16, offset: const Offset(0, 5))],
-    );
+  color: kCard,
+  borderRadius: BorderRadius.circular(radius),
+  border: Border.all(color: kBorder),
+  boxShadow: [BoxShadow(color: kInkBlack.withValues(alpha: 0.09), blurRadius: 16, offset: const Offset(0, 5))],
+);
 
 // map er +/- zoom buttons
 Widget mapZoomControls(MapController ctrl) {
@@ -131,7 +132,7 @@ class DoctorMapPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ring = selected ? kInkBlack : kPrimaryBlue;
+    final ring = selected ? kPrimaryBlue : kOrange;
     final sz = selected ? 46.0 : 38.0;
     return AnimatedScale(
       scale: selected ? 1.08 : 1.0,
@@ -142,19 +143,22 @@ class DoctorMapPin extends StatelessWidget {
           Container(
             width: sz,
             height: sz,
-            padding: const EdgeInsets.all(2.5),
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: ring,
+              color: showAvatar ? Colors.white : ring,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
+              border: Border.all(
+                color: showAvatar ? ring : Colors.white,
+                width: showAvatar ? (selected ? 3 : 2.5) : 2,
+              ),
               boxShadow: [BoxShadow(color: ring.withValues(alpha: 0.32), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: showAvatar
-                ? ProfileAvatar(name: name, photoPath: photoPath, radius: (sz - 9) / 2)
+                ? ProfileAvatar(name: name, photoPath: photoPath, radius: (sz - 10) / 2)
                 : const Icon(CupertinoIcons.location_solid, size: 17, color: Colors.white),
           ),
           Transform.translate(
-            offset: const Offset(0, -2),
+            offset: const Offset(0, -1),
             child: CustomPaint(size: const Size(12, 7), painter: _PinTail(ring)),
           ),
         ],
@@ -183,10 +187,10 @@ class MapAttributionBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(8), border: Border.all(color: kBorder)),
-        child: const Text('© OpenStreetMap', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: kTextSub)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(8), border: Border.all(color: kBorder)),
+    child: const Text('© OpenStreetMap', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: kTextSub)),
+  );
 }
 
 // Doctor Details ar Edit Profile er choto rounded map card
