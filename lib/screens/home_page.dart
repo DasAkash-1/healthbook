@@ -668,12 +668,24 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const GlassArrowBadge(
-                      tintColor: kPrimaryBlue,
-                      onDark: true,
-                      size: 30,
-                      iconSize: 14,
+                    //
+                    //
+                    //
+                    //// glass arrow badge
+                    //// on doctors card
+                    //
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.electricBlueGradient,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.38), width: 1),
+                      ),
+                      child: const Icon(CupertinoIcons.arrow_up_right, size: 14, color: Colors.white),
                     ),
+                    //
+                    //
                   ],
                 ),
               ),

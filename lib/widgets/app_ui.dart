@@ -70,14 +70,14 @@ class GlassSurface extends StatelessWidget {
     super.key,
     required this.child,
     this.borderRadius = 20,
-    this.blur = 6,
-    this.tint = const Color(0xAD09101F),
+    this.blur = 12,
+    this.tint = const Color(0x6609101F),
     this.gradient = const LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0x8C09101F), Color(0x6B0D172B)],
+      colors: [Color(0x6109101F), Color(0x420D172B)],
     ),
-    this.borderColor = const Color(0x36FFFFFF),
+    this.borderColor = const Color(0x4AFFFFFF),
     this.padding,
     this.elevated = false,
   });
@@ -240,7 +240,7 @@ class DatePillStrip extends StatelessWidget {
           height: 86,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
+            clipBehavior: Clip.hardEdge,
             itemCount: days.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, i) {
