@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
 
@@ -839,7 +840,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-// Unified Apple iOS frosted-glass floating capsule bottom navigation bar (same dark glass + electric blue everywhere!)
+// Expanding floating Liquid Glass capsule navbar (previous style, ektu boro & pronounced + smooth animation)
 class FloatingIosNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -858,84 +859,148 @@ class FloatingIosNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(36),
-            boxShadow: [
-              BoxShadow(
-                color: kInkBlack.withValues(alpha: darkPill ? 0.18 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(36),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(
-                height: 64,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: darkPill
-                      ? kInkBlack.withValues(alpha: 0.90)
-                      : kCard.withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(36),
-                  border: Border.all(
-                    color: darkPill ? Colors.white.withValues(alpha: 0.12) : kBorder,
-                    width: 1,
+    final mq = MediaQuery.of(context);
+    final screenW = mq.size.width;
+    final compact = screenW < 360;
+    final bottomInset = mq.viewPadding.bottom;
+    // choto phone e side pad komay, gesture bar thakle extra gap dey na
+    final sidePad = compact ? 12.0 : 18.0;
+    final bottomPad = bottomInset > 0 ? bottomInset + 6.0 : 14.0;
+    final clampedScale = mq.textScaler.clamp(minScaleFactor: 0.85, maxScaleFactor: 1.15);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(sidePad, 4, sidePad, bottomPad),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: MediaQuery(
+            data: mq.copyWith(textScaler: clampedScale),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(36),
+                boxShadow: [
+                  BoxShadow(
+                    color: kInkBlack.withValues(alpha: darkPill ? 0.24 : 0.10),
+                    blurRadius: 28,
+                    offset: const Offset(0, 10),
                   ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: List.generate(items.length, (i) {
-                    final sel = i == currentIndex;
-                    final item = items[i];
-                    return GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onTap(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: sel ? 16 : 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: sel ? activeColor : Colors.transparent,
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              sel ? item.activeIcon : item.icon,
-                              size: 21,
-                              color: sel
-                                  ? Colors.white
-                                  : (darkPill
-                                      ? Colors.white.withValues(alpha: 0.68)
-                                      : kTextSub),
-                            ),
-                            if (sel) ...[
-                              const SizedBox(width: 7),
-                              Text(
-                                item.label,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(36),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    height: 70,
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9),
+                    decoration: BoxDecoration(
+                      gradient: darkPill
+                          ? LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                kInkBlack.withValues(alpha: 0.92),
+                                const Color(0xFF1B2030).withValues(alpha: 0.88),
+                              ],
+                            )
+                          : null,
+                      color: darkPill ? null : kCard.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(36),
+                      border: Border.all(
+                        color: darkPill ? Colors.white.withValues(alpha: 0.16) : kBorder,
+                        width: 1.1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: List.generate(items.length, (i) {
+                        final sel = i == currentIndex;
+                        final item = items[i];
+                        final iconColor = sel
+                            ? Colors.white
+                            : (darkPill ? Colors.white.withValues(alpha: 0.72) : kTextSub);
+
+                        return Semantics(
+                          button: true,
+                          selected: sel,
+                          label: item.label,
+                          child: Tooltip(
+                            message: item.label,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                if (!sel) HapticFeedback.selectionClick();
+                                onTap(i);
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 260),
+                                curve: Curves.easeOutCubic,
+                                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: sel ? (compact ? 15 : 18) : (compact ? 11 : 14),
+                                  vertical: 12,
+                                ),
+                                ////
+                                // nav bar
+                                //
+                                decoration: BoxDecoration(
+                                  color: sel ? activeColor : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                //
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // boro icon e subtle spring pop animation
+                                    AnimatedScale(
+                                      scale: sel ? 1.08 : 1.0,
+                                      duration: const Duration(milliseconds: 240),
+                                      curve: Curves.easeOutBack,
+                                      child: Icon(
+                                        sel ? item.activeIcon : item.icon,
+                                        size: 23,
+                                        color: iconColor,
+                                      ),
+                                    ),
+                                    // label ta snap na kore smooth expand + fade hoye ashbe
+                                    ClipRect(
+                                      child: AnimatedSize(
+                                        duration: const Duration(milliseconds: 260),
+                                        curve: Curves.easeOutCubic,
+                                        alignment: Alignment.centerLeft,
+                                        child: sel
+                                            ? Padding(
+                                                padding: const EdgeInsets.only(left: 8),
+                                                child: AnimatedOpacity(
+                                                  opacity: sel ? 1.0 : 0.0,
+                                                  duration: const Duration(milliseconds: 200),
+                                                  child: Text(
+                                                    item.label,
+                                                    maxLines: 1,
+                                                    softWrap: false,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w700,
+                                                      letterSpacing: -0.1,
+                                                    ),
+                                                  ),
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
                 ),
               ),
             ),
