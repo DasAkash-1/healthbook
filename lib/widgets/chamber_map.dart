@@ -18,6 +18,8 @@ const LatLng kDefaultChamberCenter = LatLng(24.8949, 91.8687);
 // Free OpenStreetMap tiles (kono API key lage na).
 // CARTO free key thakle ei line change kore diyo:
 // 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png?key=YOUR_KEY'
+//
+//
 const String kHealthbookTileUrl = 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5ji9_1_1c742a6bc17f8b05e8535901';
 const String kHealthbookUserAgent = 'app.healthbook.sylhet';
 
@@ -88,17 +90,35 @@ Widget mapZoomControls(MapController ctrl) {
 }
 
 // optional external Google Maps app e directions khule
+// direct Google Maps app e turn-by-turn directions khule (kono API key lage na)
+////
+////
+////
+////
+// exact red pin shoho Google Maps khule (off-road ba emulator e o error dey na)
 Future<void> openChamberDirections(BuildContext ctx, {required LatLng point, String? label}) async {
-  final q = Uri.encodeComponent(
-    label?.trim().isNotEmpty == true ? '${point.latitude},${point.longitude} ($label)' : '${point.latitude},${point.longitude}',
-  );
-  final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
-  if (await canLaunchUrl(uri)) {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } else if (ctx.mounted) {
+  final lat = point.latitude.toStringAsFixed(6);
+  final lng = point.longitude.toStringAsFixed(6);
+  final clean = (label ?? 'Chamber').replaceAll(RegExp(r'[()]'), '').trim();
+  final tag = Uri.encodeComponent(clean.isEmpty ? 'Chamber' : clean);
+
+  // Android native geo intent -> exact pin + Google Maps er Directions button
+  final geoUri = Uri.parse('geo:0,0?q=$lat,$lng($tag)');
+  // iOS / browser fallback (comma automatically %2C encode hoy)
+  final webUri = Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '$lat,$lng'});
+
+  var ok = false;
+  try {
+    ok = await launchUrl(geoUri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  if (!ok) ok = await launchUrl(webUri, mode: LaunchMode.externalApplication);
+
+  if (!ok && ctx.mounted) {
     ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Location: ${formatCoordinates(point)}')));
   }
 }
+
+
 
 // doctor avatar ba location icon wala custom map pin
 class DoctorMapPin extends StatelessWidget {
