@@ -77,6 +77,17 @@ class MyApp extends StatelessWidget {
         title: 'Healthbook',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
+
+        builder: (context, child) { //// app content scale, texts were small in device, try adjusting minScaleFactor
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(
+              textScaler: mq.textScaler.clamp(minScaleFactor: 1.05, maxScaleFactor: 1.2), // min 1.0 or 1.05
+            ),
+            child: child!,
+          );
+        },
+
         home: const SplashScreen(
           nextScreen: IntroScreen(),
           nextScreenBuilder: _initialScreen,
