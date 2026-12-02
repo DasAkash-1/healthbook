@@ -703,7 +703,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                     ),
                     if (verified) ...[
                       const SizedBox(width: 5),
-                      const Icon(CupertinoIcons.checkmark_seal_fill, size: 13.5, color: Colors.white),
+                      const Icon(CupertinoIcons.checkmark_seal_fill, size: 13.5, color: kMint),
                     ],
                   ],
                 ),
