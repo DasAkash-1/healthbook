@@ -82,7 +82,7 @@ class MyApp extends StatelessWidget {
           final mq = MediaQuery.of(context);
           return MediaQuery(
             data: mq.copyWith(
-              textScaler: mq.textScaler.clamp(minScaleFactor: 1.05, maxScaleFactor: 1.2), // min 1.0 or 1.05
+              textScaler: mq.textScaler.clamp(minScaleFactor: 1.03, maxScaleFactor: 1.2), // min 1.0 or 1.05
             ),
             child: child!,
           );
