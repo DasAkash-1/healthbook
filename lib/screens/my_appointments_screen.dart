@@ -39,6 +39,9 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
   }
 
   // approved appointment card thekei 1 tap e doctor k medical records share ba revoke kore
+  ////
+  // 1-tap medical record share/revoke logic
+  //
   Future<void> _toggleShareRecords(Appointment a) async {
     final user = authService.currentUser;
     if (user == null) return;
@@ -72,6 +75,9 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
     return '${two(h12)}:${two(dt.minute)} ${dt.hour >= 12 ? 'PM' : 'AM'}';
   }
 
+  ////
+  // appointment cancel & automatic refund logic
+  //
   Future<void> _cancel(Appointment a) async {
     final user = authService.currentUser;
     if (user == null) return;
@@ -325,11 +331,18 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
                   ),
                 ),
                 if (a.isPaid)
-                  StatusPill(
-                    label: formatBdt(a.consultationFee),
-                    bg: kInkBlack,
-                    fg: Colors.white,
+                  ////
+                  // paid consultation fee pill (obsidian glass)
+                  //
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: obsidianBoxDecoration(radius: 14),
+                    child: Text(
+                      formatBdt(a.consultationFee),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
                   ),
+                  //
               ],
             ),
           ),
@@ -416,7 +429,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               if (a.consultationFee > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(color: kInkBlack, borderRadius: BorderRadius.circular(14)),
+                  decoration: obsidianBoxDecoration(radius: 14),
                   child: Text(
                     formatBdt(a.consultationFee),
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),

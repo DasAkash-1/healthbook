@@ -58,6 +58,9 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     return '${formatDay(start)} • ${_formatAmPm(start)}';
   }
 
+  ////
+  // approve request + sync patient records
+  //
   Future<void> _approve(Appointment a) async {
     final note = await askForApprovalNote(
       context,
@@ -186,24 +189,24 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
               ),
             ),
 
+            ////
+            // notifications filter bar (obsidian glass active pill)
+            //
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: kCard,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: kBorder),
-                ),
-                child: Row(
-                  children: [
-                    _filterPill(0, 'All (${requests.length + reminders.length})'),
-                    _filterPill(1, 'Requests (${requests.length})'),
-                    _filterPill(2, 'Reminders (${reminders.length})'),
-                  ],
-                ),
+              child: SegmentedPillBar(
+                selectedIndex: _filter,
+                onChanged: (i) => setState(() => _filter = i),
+                trackColor: kCard,
+                bordered: true,
+                labels: [
+                  'All (${requests.length + reminders.length})',
+                  'Requests (${requests.length})',
+                  'Reminders (${reminders.length})',
+                ],
               ),
             ),
+            //
 
             Expanded(
               child: !hasAny
@@ -249,29 +252,6 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     );
   }
 
-  Widget _filterPill(int idx, String label) {
-    final active = _filter == idx;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _filter = idx),
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? kInkBlack : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
-        ),
-      ),
-    );
-  }
 
   Widget _sectionTitle(String title, int count, Color badgeColor) => Row(
         children: [
@@ -360,8 +340,7 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => _approve(a),
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: kInkBlack, minimumSize: const Size(0, 42)),
+                      style: obsidianButtonStyle(minHeight: 42),
                       child: const Text('Approve'),
                     ),
                   ),

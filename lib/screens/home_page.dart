@@ -267,6 +267,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   // Upcoming Visit hero card: Electric Blue gradient, Date & Time with icons, Solid White + Frosted Blur buttons
+  ////
+  // home hero card (upcoming visit / book doctor)
+  //
   Widget _upcomingStadiumCard(Appointment? next, Doctor? doc) {
     return Container(
       decoration: BoxDecoration(
@@ -668,11 +671,8 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    //
-                    //
-                    //
-                    //// glass arrow badge
-                    //// on doctors card
+                    ////
+                    // top doctor card blue action arrow
                     //
                     Container(
                       width: 30,
@@ -684,7 +684,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                       child: const Icon(CupertinoIcons.arrow_up_right, size: 14, color: Colors.white),
                     ),
-                    //
                     //
                   ],
                 ),
@@ -1161,6 +1160,9 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: kCard,
       body: body,
       // Unified navbar background & accent color across the entire app!
+      ////
+      // patient floating bottom nav bar
+      //
       bottomNavigationBar: FloatingIosNavBar(
         currentIndex: _tab,
         activeColor: kPrimaryBlue,

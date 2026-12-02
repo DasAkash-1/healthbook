@@ -73,6 +73,9 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     if (mounted) setState(() {});
   }
 
+  ////
+  // patient roster merge + priority sort logic
+  //
   List<_PatientRosterItem> _buildRoster() {
     final now = DateTime.now();
     final appts = clinicStore.appointmentsForDoctor(widget.doctorId);
@@ -400,23 +403,18 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
               ),
             ),
 
+            ////
+            // patient roster filter bar (obsidian glass active pill)
+            //
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: kCanvas,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  children: [
-                    _filterChip(0, 'All (${allRoster.length})'),
-                    _filterChip(1, 'Upcoming'),
-                    _filterChip(2, 'Shared'),
-                  ],
-                ),
+              child: SegmentedPillBar(
+                selectedIndex: _filter,
+                onChanged: (i) => setState(() => _filter = i),
+                labels: ['All (${allRoster.length})', 'Upcoming', 'Shared'],
               ),
             ),
+            //
 
             Expanded(
               child: filtered.isEmpty
@@ -446,29 +444,6 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     );
   }
 
-  Widget _filterChip(int idx, String label) {
-    final active = _filter == idx;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _filter = idx),
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? kInkBlack : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: active ? Colors.white : kTextSub)),
-        ),
-      ),
-    );
-  }
 
   Widget _patientCard(_PatientRosterItem item) {
     final visit = item.nextVisit ?? item.pendingRequest ?? item.latestVisit;
@@ -586,10 +561,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                           ).then((_) {
                             if (mounted) setState(() {});
                           }),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: kInkBlack,
-                            minimumSize: const Size(0, 44),
-                          ),
+                          style: obsidianButtonStyle(minHeight: 44),
                           child: const Text('Prescriptions'),
                         ),
                       ),
@@ -612,10 +584,7 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
                       Expanded(
                         child: ElevatedButton(
                           onPressed: () => _approvePending(item.pendingRequest!),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: kInkBlack,
-                            minimumSize: const Size(0, 44),
-                          ),
+                          style: obsidianButtonStyle(minHeight: 44),
                           child: const Text('Approve'),
                         ),
                       ),

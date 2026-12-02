@@ -40,6 +40,39 @@ String _initialsOf(String name) {
   return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }
 
+
+////
+// unified obsidian surface & button helpers (navbar glass er exact midnight-slate look)
+//
+BoxDecoration obsidianBoxDecoration({double radius = 24, bool elevated = false}) =>
+    BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [kObsidianStart, kObsidianEnd],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: kObsidianRim, width: 1),
+      boxShadow: [
+        if (elevated)
+          BoxShadow(
+            color: kObsidianStart.withValues(alpha: 0.18),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+      ],
+    );
+
+ButtonStyle obsidianButtonStyle({double minHeight = 46, double radius = 26}) =>
+    ElevatedButton.styleFrom(
+      backgroundColor: kObsidianSurface,
+      foregroundColor: Colors.white,
+      minimumSize: Size(0, minHeight),
+      side: const BorderSide(color: kObsidianRim, width: 0.9),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+    );
+//
+
 // Reusable iOS frosted-glass blur container (BackdropFilter + subtle sheen gradient + crisp rim)
 class GlassSurface extends StatelessWidget {
   final Widget child;
@@ -237,6 +270,9 @@ class DatePillStrip extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+        ////
+        // date pill horizontal scroll (clipped inside card boundary)
+        //
         SizedBox(
           height: 86,
           child: ListView.separated(
@@ -895,14 +931,17 @@ class FloatingIosNavBar extends StatelessWidget {
                   child: Container(
                     height: 70,
                     padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9),
+                    ////
+                    // nav bar outer frosted obsidian glass capsule
+                    //
                     decoration: BoxDecoration(
                       gradient: darkPill
                           ? LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                               colors: [
-                                kInkBlack.withValues(alpha: 0.92),
-                                const Color(0xFF1B2030).withValues(alpha: 0.88),
+                                kObsidianStart.withValues(alpha: 0.92),
+                                kObsidianEnd.withValues(alpha: 0.88),
                               ],
                             )
                           : null,
@@ -943,7 +982,7 @@ class FloatingIosNavBar extends StatelessWidget {
                                   vertical: 12,
                                 ),
                                 ////
-                                // nav bar
+                                // nav bar active tab pill
                                 //
                                 decoration: BoxDecoration(
                                   color: sel ? activeColor : Colors.transparent,
@@ -1084,10 +1123,13 @@ class VerifiedProfilePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: verified ? kInkBlack : kPeachSoft,
-          borderRadius: BorderRadius.circular(20),
-        ),
+        ////
+        // verified profile pill (obsidian glass gradient)
+        //
+        decoration: verified
+            ? obsidianBoxDecoration(radius: 20)
+            : BoxDecoration(color: kPeachSoft, borderRadius: BorderRadius.circular(20)),
+        //
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1109,6 +1151,68 @@ class VerifiedProfilePill extends StatelessWidget {
         ),
       );
 }
+
+
+////
+// reusable segmented pill switcher (doctor queue, patients & notifications e shared)
+//
+class SegmentedPillBar extends StatelessWidget {
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final Color trackColor;
+  final bool bordered;
+
+  const SegmentedPillBar({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onChanged,
+    this.trackColor = kCanvas,
+    this.bordered = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: trackColor,
+          borderRadius: BorderRadius.circular(28),
+          border: bordered ? Border.all(color: kBorder) : null,
+        ),
+        child: Row(
+          children: List.generate(labels.length, (i) {
+            final active = i == selectedIndex;
+            return Expanded(
+              child: GestureDetector(
+                onTap: () => onChanged(i),
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: active
+                      ? obsidianBoxDecoration(radius: 24)
+                      : BoxDecoration(borderRadius: BorderRadius.circular(24)),
+                  child: Text(
+                    labels[i],
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: active ? Colors.white : kTextSub,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      );
+}
+//
 
 // Reference UI er moto pastel circle er moddhe crisp dark icon
 class PastelIconCircle extends StatelessWidget {

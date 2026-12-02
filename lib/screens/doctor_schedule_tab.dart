@@ -128,7 +128,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: kInkBlack),
+            style: obsidianButtonStyle(minHeight: 44),
             onPressed: () {
               final v = double.tryParse(ctrl.text.trim());
               if (v != null && v >= 0) Navigator.pop(ctx, v);
@@ -164,6 +164,9 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
     setState(() {});
   }
 
+  ////
+  // single slot open/close logic
+  //
   void _toggleSlot(DateTime hour, bool open) {
     try {
       clinicStore.setHourOpen(widget.doctorId, hour, open, fee: open ? _defaultFee : null);
@@ -696,10 +699,7 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => _toggleSlot(hour, false),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kInkBlack,
-                        minimumSize: const Size(0, 46),
-                      ),
+                      style: obsidianButtonStyle(minHeight: 46),
                       child: const Text('Close Slot'),
                     ),
                   ),

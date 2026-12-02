@@ -204,6 +204,9 @@ class _DashboardTab extends StatefulWidget {
 class _DashboardTabState extends State<_DashboardTab> {
   int _queueTab = 0;
 
+  ////
+  // approve booking + pull patient clinical records
+  //
   Future<void> _approve(Appointment a) async {
     final note = await askForApprovalNote(
       context,
@@ -220,6 +223,9 @@ class _DashboardTabState extends State<_DashboardTab> {
     }
   }
 
+  ////
+  // reject booking + auto refund payment
+  //
   Future<void> _reject(Appointment a) async {
     final reason = await askForReason(
       context,
@@ -429,20 +435,19 @@ class _DashboardTabState extends State<_DashboardTab> {
               onAction: () => widget.onOpenNotifications(),
             ),
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: kCanvas,
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Row(
-                children: [
-                  _queuePill(0, 'Pending (${pending.length})'),
-                  _queuePill(1, 'Approved (${approved.length})'),
-                  _queuePill(2, 'Cancelled (${cancelled.length})'),
-                ],
-              ),
+            ////
+            // appointment queue filter bar (obsidian glass active pill)
+            //
+            SegmentedPillBar(
+              selectedIndex: _queueTab,
+              onChanged: (i) => setState(() => _queueTab = i),
+              labels: [
+                'Pending (${pending.length})',
+                'Approved (${approved.length})',
+                'Cancelled (${cancelled.length})',
+              ],
             ),
+            //
             const SizedBox(height: 14),
 
             if (shownQueue.isEmpty)
@@ -593,31 +598,6 @@ class _DashboardTabState extends State<_DashboardTab> {
     );
   }
 
-  Widget _queuePill(int idx, String label) {
-    final active = _queueTab == idx;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _queueTab = idx),
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? kInkBlack : Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Text(label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: active ? Colors.white : kTextSub)),
-        ),
-      ),
-    );
-  }
 
   Widget _appointmentCard(Appointment a) {
     final name = a.patientName.isEmpty ? 'Patient' : a.patientName;
@@ -688,10 +668,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () => _approve(a),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kInkBlack,
-                      minimumSize: const Size(0, 42),
-                    ),
+                    style: obsidianButtonStyle(minHeight: 42),
                     child: const Text('Approve'),
                   ),
                 ),
@@ -770,7 +747,7 @@ class _ProfileTabState extends State<_ProfileTab> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: kInkBlack),
+            style: obsidianButtonStyle(minHeight: 44),
             onPressed: () async {
               if (next.text != conf.text) {
                 ScaffoldMessenger.of(ctx).showSnackBar(

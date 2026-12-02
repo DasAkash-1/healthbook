@@ -10,6 +10,7 @@ import 'services/auth_service.dart' show kUseDemoMode;
 import 'splash_screen.dart';
 import 'theme/app_theme.dart';
 import 'utils/app_colors.dart';
+import 'widgets/app_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,6 +90,9 @@ class _IntroScreenState extends State<IntroScreen> {
     super.dispose();
   }
 
+  ////
+  // slide navigation logic (last slide e RegisterScreen e replace kore)
+  //
   void _next() {
     if (_idx < _slides.length - 1) {
       _pageCtrl.nextPage(duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
@@ -167,16 +171,21 @@ class _IntroScreenState extends State<IntroScreen> {
                       onSelect: (i) => _pageCtrl.animateToPage(i, duration: const Duration(milliseconds: 340), curve: Curves.easeOutCubic),
                     ),
                     const SizedBox(height: 18),
+                    ////
+                    // onboarding primary CTA (Continue -> obsidian glass, Get Started -> cobalt blue)
+                    //
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
                         onPressed: _next,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isLast ? kPrimaryBlue : kInkBlack,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 54),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                        ),
+                        style: isLast
+                            ? ElevatedButton.styleFrom(
+                                backgroundColor: kPrimaryBlue,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 54),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                              )
+                            : obsidianButtonStyle(minHeight: 54, radius: 28),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [

@@ -143,6 +143,9 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
         ],
       );
 
+  ////
+  // booking + payment checkout + auto record share logic
+  //
   Future<void> _bookAndPay() async {
     final user = authService.currentUser;
     final slot = _selectedSlot;
@@ -538,11 +541,17 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                                     duration: const Duration(milliseconds: 160),
                                     padding: const EdgeInsets.symmetric(horizontal: 17),
                                     alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: sel ? kInkBlack : kCanvas,
-                                      borderRadius: BorderRadius.circular(22),
-                                      border: Border.all(color: sel ? kInkBlack : kBorder),
-                                    ),
+                                    ////
+                                    // visit type chip (selected -> obsidian glass)
+                                    //
+                                    decoration: sel
+                                        ? obsidianBoxDecoration(radius: 22)
+                                        : BoxDecoration(
+                                            color: kCanvas,
+                                            borderRadius: BorderRadius.circular(22),
+                                            border: Border.all(color: kBorder),
+                                          ),
+                                    //
                                     child: Text(
                                       t,
                                       style: TextStyle(
