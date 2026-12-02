@@ -23,6 +23,16 @@ import 'widgets/app_ui.dart';
 //
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(kWhiteBars);
+  // SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+  //   statusBarColor: Colors.white,
+  //   statusBarIconBrightness: Brightness.dark,
+  //   statusBarBrightness: Brightness.light, // iOS
+  //   systemNavigationBarColor: Colors.white,
+  //   systemNavigationBarDividerColor: Colors.white,
+  //   systemNavigationBarIconBrightness: Brightness.dark,
+  //   systemNavigationBarContrastEnforced: false,
+  // ));
   // demo mode e firebase fail holeo app jate smooth chole tai try-catch dilam
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);

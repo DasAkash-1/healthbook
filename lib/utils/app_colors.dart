@@ -3,6 +3,8 @@
 //
 import 'package:flutter/material.dart';
 
+import 'package:flutter/services.dart';
+
 // Healthbook Color System — Cobalt Blue · Crisp White · Obsidian Slate · Tonal Pastel Cards + Liquid Glass
 
 ////
@@ -97,3 +99,19 @@ const Color kBgWarning = kPeachSoft;
 const Color kTextDanger = Color(0xFFDC2626);
 const Color kBgDanger = Color(0xFFFEE2E2);
 //
+
+
+// bottom white bar
+//// ctrl + shift + r
+// replace SystemUiOverlayStyle.dark with kWhiteBars
+
+
+const SystemUiOverlayStyle kWhiteBars = SystemUiOverlayStyle(
+  statusBarColor: Colors.white,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light, // iOS
+  systemNavigationBarColor: Colors.white,
+  systemNavigationBarDividerColor: Colors.white,
+  systemNavigationBarIconBrightness: Brightness.dark,
+  systemNavigationBarContrastEnforced: false,
+);

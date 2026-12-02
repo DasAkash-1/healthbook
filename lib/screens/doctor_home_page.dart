@@ -168,7 +168,7 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
         if (!didPop && _tab != 0) setState(() => _tab = 0);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: kWhiteBars,
         child: Scaffold(
       extendBody: true,
       backgroundColor: kCard,

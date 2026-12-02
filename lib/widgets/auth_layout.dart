@@ -56,7 +56,7 @@ class AuthShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
       backgroundColor: kAuthBackground,
       body: SafeArea(

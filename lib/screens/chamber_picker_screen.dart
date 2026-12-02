@@ -104,7 +104,7 @@ class _ChamberLocationPickerScreenState extends State<ChamberLocationPickerScree
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
         body: Stack(
           children: [

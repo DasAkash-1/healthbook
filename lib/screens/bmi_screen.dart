@@ -152,7 +152,7 @@ class _BmiScreenState extends State<BmiScreen> {
     final bmi = _result;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
       backgroundColor: kWarmCanvas,
       body: SafeArea(

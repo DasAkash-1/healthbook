@@ -55,7 +55,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
             .fold<double>(0.0, (s, r) => s + r.totalAmount);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
         backgroundColor: kWarmCanvas,
         body: SafeArea(

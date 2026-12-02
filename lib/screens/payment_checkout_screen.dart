@@ -217,7 +217,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
     final title = ['Booking Ticket', 'Payment', 'Verify Payment', 'Finish'][_step];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {

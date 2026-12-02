@@ -164,7 +164,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        systemOverlayStyle: kWhiteBars,
         titleTextStyle: display(fontSize: 19, fontWeight: FontWeight.w700, color: kTextDark),
       ),
       cardTheme: CardThemeData(

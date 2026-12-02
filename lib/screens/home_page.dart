@@ -1163,7 +1163,7 @@ class _HomePageState extends State<HomePage> {
         if (!didPop && _tab != 0) setState(() => _tab = 0);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: kWhiteBars,
         child: Scaffold(
       extendBody: true,
       backgroundColor: kCard,

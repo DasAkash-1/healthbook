@@ -197,7 +197,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     final customSortActive = _tab != 2 && _sort != _DoctorSort.name;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
         backgroundColor: kCard,
         body: Container(

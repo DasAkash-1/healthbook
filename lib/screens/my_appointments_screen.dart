@@ -151,7 +151,7 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
     final showBack = !widget.isTab && Navigator.canPop(context);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
       backgroundColor: kCard,
       body: SafeArea(

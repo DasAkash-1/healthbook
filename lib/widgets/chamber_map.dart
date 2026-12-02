@@ -304,7 +304,7 @@ class ChamberMapViewerScreen extends StatelessWidget {
         : (doctor.hospitalAffiliation.trim().isNotEmpty ? doctor.hospitalAffiliation.trim() : formatCoordinates(point));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: kWhiteBars,
       child: Scaffold(
         body: Stack(
           children: [
