@@ -43,14 +43,39 @@ const _kAreaLookup = {
   'chattogram': LatLng(22.3569, 91.7832),
 };
 
+//
+//
+////
+////
+//// nearest dr search
+const _dist = Distance();
+
+// user ar doctor er chamber er distance km e ber kore (Haversine formula)
+double distanceKm(LatLng user, Doctor doc) =>
+    _dist.as(LengthUnit.Meter, user, chamberLatLngFor(doc)) / 1000.0;
+
+// distance dekhanor jonno sundor text (e.g. "650 m" ba "1.4 km")
+String formatDistance(double km) =>
+    km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(1)} km';
+
+// sob doctor k shortest distance onujayi sort kore dey
+List<Doctor> sortByNearest(List<Doctor> docs, LatLng user) =>
+    [...docs]..sort((a, b) => distanceKm(user, a).compareTo(distanceKm(user, b)));
+
+
+// address text theke Sylhet/BD area er coordinate ber kore
+LatLng latLngForAddress(String? address) {
+  final addr = (address ?? '').toLowerCase();
+  for (final e in _kAreaLookup.entries) {
+    if (addr.contains(e.key)) return e.value;
+  }
+  return kDefaultChamberCenter;
+}
+
 // doctor er exact lat/lng thakle seta dey, naile address dekhe area ber kore
 LatLng chamberLatLngFor(Doctor doc) {
   if (doc.hasChamberCoordinates) return LatLng(doc.chamberLat!, doc.chamberLng!);
-  final addr = '${doc.chamberAddress} ${doc.hospitalAffiliation}'.toLowerCase();
-  var base = kDefaultChamberCenter;
-  for (final e in _kAreaLookup.entries) {
-    if (addr.contains(e.key)) { base = e.value; break; }
-  }
+  final base = latLngForAddress('${doc.chamberAddress} ${doc.hospitalAffiliation}');
   // ek area te onek doctor thakle pin overlap na howar jonno choto offset
   final h = doc.id.hashCode;
   return LatLng(
@@ -58,6 +83,34 @@ LatLng chamberLatLngFor(Doctor doc) {
     base.longitude + ((((h >> 8) & 0xFF) / 255.0) - 0.5) * 0.0026,
   );
 }
+
+
+
+// map e user er current location dekhanor blue dot marker
+class UserLocationDot extends StatelessWidget {
+  const UserLocationDot({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 22,
+    height: 22,
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(color: kPrimaryBlue.withValues(alpha: 0.22), shape: BoxShape.circle),
+    child: Container(
+      decoration: BoxDecoration(
+        color: kPrimaryBlue,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2.2),
+      ),
+    ),
+  );
+}
+
+
+
+////
+////
+//
 
 String formatCoordinates(LatLng p) =>
     '${p.latitude.abs().toStringAsFixed(4)}° ${p.latitude >= 0 ? 'N' : 'S'}, '

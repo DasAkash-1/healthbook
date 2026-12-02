@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
 import '../models/app_models.dart';
+import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
@@ -13,7 +14,7 @@ import '../widgets/app_ui.dart';
 import '../widgets/chamber_map.dart';
 import 'doctor_detail_screen.dart';
 
-// Specialist Directory — List ar Interactive Map duitai ek screen e toggle kora jay
+// Specialist Directory — List, Map ar Nearest Doctor filter (zero extra package)
 class DoctorDirectoryScreen extends StatefulWidget {
   final String? initialSpecialty;
   const DoctorDirectoryScreen({super.key, this.initialSpecialty});
@@ -26,14 +27,38 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
   final _mapCtrl = MapController();
   String _query = '';
   String? _specialty;
-  bool _availableOnly = false;
+  int _tab = 0; // 0 = All, 1 = Available, 2 = Nearest
   bool _mapView = false;
   String? _selectedId;
+
+  // user er location (default: saved homeAddress ba Zindabazar, Sylhet)
+  late LatLng _userPoint;
+  late String _userLabel;
 
   @override
   void initState() {
     super.initState();
     _specialty = widget.initialSpecialty;
+    final home = authService.currentUser?.homeAddress?.trim() ?? '';
+    _userPoint = latLngForAddress(home);
+    _userLabel = home.isNotEmpty ? home : 'Zindabazar, Sylhet';
+  }
+
+  // existing ChamberLocationPickerScreen reuse kore user er location change kore
+  Future<void> _pickMyLocation() async {
+    final res = await Navigator.push<ChamberPickResult>(
+      context,
+      MaterialPageRoute(builder: (_) => ChamberLocationPickerScreen(initialPoint: _userPoint, initialAddress: _userLabel)),
+    );
+    if (res == null || !mounted) return;
+    setState(() {
+      _userPoint = res.point;
+      _userLabel = (res.address?.trim().isNotEmpty == true) ? res.address!.trim() : formatCoordinates(res.point);
+      _tab = 2; // location set korlei auto Nearest e sort hobe
+    });
+    if (_mapView) {
+      try { _mapCtrl.move(_userPoint, 14.2); } catch (_) {}
+    }
   }
 
   // doctor er upcoming prothom 3 ta khali slot ber kore
@@ -59,8 +84,11 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final found = clinicStore.searchDoctors(query: _query, specialty: _specialty, availableOnly: _availableOnly);
-    final doctors = [...found.where((d) => clinicStore.isVerified(d.id)), ...found.where((d) => !clinicStore.isVerified(d.id))];
+    final found = clinicStore.searchDoctors(query: _query, specialty: _specialty, availableOnly: _tab == 1);
+    // Nearest tab e thakle shortest distance onujayi sort, naile verified age
+    final doctors = _tab == 2
+        ? sortByNearest(found, _userPoint)
+        : [...found.where((d) => clinicStore.isVerified(d.id)), ...found.where((d) => !clinicStore.isVerified(d.id))];
     final verifiedAll = clinicStore.doctors.where((d) => clinicStore.isVerified(d.id)).toList();
     final selectedDoc = doctors.isEmpty ? null : doctors.firstWhere((d) => d.id == _selectedId, orElse: () => doctors.first);
 
@@ -75,7 +103,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
               children: [
                 // top header + list/map toggle button
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                   child: Row(children: [
                     IosCircleButton(icon: CupertinoIcons.chevron_back, onTap: () => Navigator.pop(context)),
                     Expanded(
@@ -100,7 +128,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
 
                 // search bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: TextField(
                     onChanged: (v) => setState(() => _query = v),
                     decoration: InputDecoration(
@@ -114,6 +142,26 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kBorder)),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kBorder)),
                       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kPrimaryBlue, width: 1.6)),
+                    ),
+                  ),
+                ),
+
+                // user er current location strip (tap korle map theke location set kora jay)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: GestureDetector(
+                    onTap: _pickMyLocation,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(20), border: Border.all(color: kBorder)),
+                      child: Row(children: [
+                        const Icon(CupertinoIcons.location_fill, size: 14, color: kPrimaryBlue),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text('Near $_userLabel', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextDark)),
+                        ),
+                        const Text('Change', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kPrimaryBlue)),
+                      ]),
                     ),
                   ),
                 ),
@@ -155,18 +203,19 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                 ],
 
-                // All / Available segmented toggle
+                // All / Available / Nearest segmented toggle
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Container(
                     padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(28)),
                     child: Row(children: [
-                      _seg('All Doctors', !_availableOnly, () => setState(() => _availableOnly = false)),
-                      _seg('Available Now', _availableOnly, () => setState(() => _availableOnly = true)),
+                      _seg('All', _tab == 0, () => setState(() => _tab = 0)),
+                      _seg('Available', _tab == 1, () => setState(() => _tab = 1)),
+                      _seg('Nearest', _tab == 2, () => setState(() => _tab = 2)),
                     ]),
                   ),
                 ),
@@ -190,20 +239,20 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 Expanded(
                   child: doctors.isEmpty
                       ? EmptyStateBox(
-                          icon: CupertinoIcons.search,
-                          title: 'No specialists found',
-                          subtitle: 'Try another search keyword or clear filters.',
-                          actionLabel: 'Reset',
-                          onAction: () => setState(() { _query = ''; _specialty = null; _availableOnly = false; }),
-                        )
+                    icon: CupertinoIcons.search,
+                    title: 'No specialists found',
+                    subtitle: 'Try another search keyword or clear filters.',
+                    actionLabel: 'Reset',
+                    onAction: () => setState(() { _query = ''; _specialty = null; _tab = 0; }),
+                  )
                       : (_mapView
-                          ? _mapSection(doctors, selectedDoc)
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
-                              itemCount: doctors.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 14),
-                              itemBuilder: (_, i) => _doctorCard(doctors[i]),
-                            )),
+                      ? _mapSection(doctors, selectedDoc)
+                      : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
+                    itemCount: doctors.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
+                    itemBuilder: (_, i) => _doctorCard(doctors[i], isClosest: _tab == 2 && i == 0),
+                  )),
                 ),
               ],
             ),
@@ -213,9 +262,9 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     );
   }
 
-  // multi-pin interactive map view
+  // multi-pin interactive map view (user er blue dot + doctor pins)
   Widget _mapSection(List<Doctor> doctors, Doctor? selected) {
-    final center = selected != null ? chamberLatLngFor(selected) : kDefaultChamberCenter;
+    final center = selected != null ? chamberLatLngFor(selected) : _userPoint;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Container(
@@ -237,6 +286,9 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 children: [
                   healthbookTileLayer(),
                   MarkerLayer(markers: [
+                    // user er location dot
+                    Marker(point: _userPoint, width: 24, height: 24, child: const UserLocationDot()),
+                    // doctor chamber pins
                     for (final d in doctors)
                       Marker(
                         point: chamberLatLngFor(d),
@@ -274,11 +326,12 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     );
   }
 
-  // map er niche selected doctor er floating preview card
+  // map er niche selected doctor er floating preview card + distance badge
   Widget _mapPreviewCard(Doctor doc) {
     final verified = clinicStore.isVerified(doc.id);
     final slots = verified ? _nextSlots(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : 800.0;
+    final km = formatDistance(distanceKm(_userPoint, doc));
 
     return GestureDetector(
       onTap: verified ? () => _openDoctor(doc) : null,
@@ -303,10 +356,8 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
               const SizedBox(height: 8),
               Row(children: [
                 if (fee != null) _pill(formatBdt(fee), kInkBlack, Colors.white),
-                if (slots.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  _pill('Next ${two(slots.first.hour)}:${two(slots.first.minute)}', kPrimaryBlueSoft, kPrimaryBlue),
-                ],
+                const SizedBox(width: 6),
+                _pill(km, kBgSuccess, kTextSuccess),
                 const Spacer(),
                 const CircleAvatar(radius: 14, backgroundColor: kPrimaryBlue, child: Icon(CupertinoIcons.arrow_up_right, size: 14, color: Colors.white)),
               ]),
@@ -317,13 +368,14 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     );
   }
 
-  Widget _doctorCard(Doctor doc) {
+  Widget _doctorCard(Doctor doc, {bool isClosest = false}) {
     final verified = clinicStore.isVerified(doc.id);
     final slots = verified ? _nextSlots(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : null;
+    final km = formatDistance(distanceKm(_userPoint, doc));
 
     return Container(
-      decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(24), border: Border.all(color: kBorder.withValues(alpha: 0.75))),
+      decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(24), border: Border.all(color: isClosest ? kPrimaryBlue : kBorder.withValues(alpha: 0.75))),
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
         onTap: verified ? () => _openDoctor(doc) : null,
@@ -339,14 +391,21 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                   if (verified) const Icon(CupertinoIcons.checkmark_seal_fill, size: 17, color: kPrimaryBlue),
                 ]),
                 Text('${doc.specialty}${doc.yearsOfExperience > 0 ? ' • ${doc.yearsOfExperience}+ yrs' : ''}', style: const TextStyle(fontSize: 13, color: kTextSub, fontWeight: FontWeight.w500)),
-                if (doc.chamberAddress.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Row(children: [
-                    const Icon(CupertinoIcons.location_solid, size: 13, color: kTextMuted),
-                    const SizedBox(width: 4),
-                    Expanded(child: Text(doc.chamberAddress, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kTextMuted))),
-                  ]),
-                ],
+                const SizedBox(height: 5),
+                Row(children: [
+                  const Icon(CupertinoIcons.location_solid, size: 13, color: kPrimaryBlue),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      doc.chamberAddress.isNotEmpty ? doc.chamberAddress : 'Sylhet Chamber',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: kTextMuted),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _pill(isClosest ? 'Nearest • $km' : km, isClosest ? kBgSuccess : kPrimaryBlueSoft, isClosest ? kTextSuccess : kPrimaryBlue),
+                ]),
                 const SizedBox(height: 10),
                 if (!verified)
                   const StatusPill(label: 'Verification Pending', bg: kBgWarning, fg: kTextWarning)
@@ -369,33 +428,33 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
   }
 
   Widget _pill(String label, Color bg, Color fg) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
-        child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
+    child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
+  );
 
   Widget _seg(String text, bool active, VoidCallback onTap) => Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(color: active ? kInkBlack : Colors.transparent, borderRadius: BorderRadius.circular(24)),
-            child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
-          ),
-        ),
-      );
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(color: active ? kInkBlack : Colors.transparent, borderRadius: BorderRadius.circular(24)),
+        child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
+      ),
+    ),
+  );
 
   Widget _chip(String label, bool sel, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: sel ? kPrimaryBlue : kCanvas, borderRadius: BorderRadius.circular(20), border: Border.all(color: sel ? kPrimaryBlue : kBorder)),
-            child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : kTextDark)),
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(right: 8),
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: sel ? kPrimaryBlue : kCanvas, borderRadius: BorderRadius.circular(20), border: Border.all(color: sel ? kPrimaryBlue : kBorder)),
+        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : kTextDark)),
+      ),
+    ),
+  );
 }
