@@ -7,6 +7,7 @@ import '../models/app_models.dart';
 import '../models/payment_models.dart';
 import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/payment_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
@@ -33,6 +34,7 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
   DateTime? _selectedSlot;
   String _visitType = kVisitTypes.first;
   final _noteCtrl = TextEditingController();
+  bool _shareRecords = true;
 
   @override
   void initState() {
@@ -182,6 +184,9 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
         transactionId: receipt.transactionId,
       );
       await paymentService.bindAppointmentId(tempRef, appt.id);
+      if (_shareRecords) {
+        await clinicalSyncService.authorizeDoctorInCloud(user.id, widget.doctor.id);
+      }
 
       if (!mounted) return;
       _syncSlot();
@@ -598,6 +603,29 @@ class _DoctorDetailScreenState extends State<DoctorDetailScreen> {
                               fillColor: kCanvas,
                               labelText: 'Note for the doctor (optional)',
                               hintText: 'Brief symptoms or previous reports',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // booking er somoy patient chaile doctor k medical history & prescription access dibe
+                          Container(
+                            decoration: BoxDecoration(
+                              color: kCanvas,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: kBorder),
+                            ),
+                            child: SwitchListTile.adaptive(
+                              value: _shareRecords,
+                              activeTrackColor: kPrimaryBlue,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                              title: const Text(
+                                'Share medical history & prescriptions',
+                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: kTextDark),
+                              ),
+                              subtitle: const Text(
+                                'Lets this doctor view vitals, allergies & prescribe medicines (revoke anytime).',
+                                style: TextStyle(fontSize: 12, color: kTextSub),
+                              ),
+                              onChanged: (v) => setState(() => _shareRecords = v),
                             ),
                           ),
                         ],

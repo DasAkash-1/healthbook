@@ -8,11 +8,12 @@ import '../models/medical_history.dart';
 import '../models/prescription_models.dart';
 import 'auth_service.dart';
 import 'checkup_report_store.dart';
+import 'clinic_store.dart';
 import 'medical_history_store.dart';
 import 'prescription_store.dart';
 import 'reminder_schedule_store.dart';
 
-// patient er sob clinical data (BMI, history, prescription, dose, report, reminder)
+// patient er sob clinical data (BMI, history, prescription, dose, report, access)
 // Firestore er `patient_records/{patientId}` doc e sync kore rakhe
 class ClinicalSyncService {
   static const _col = 'patient_records';
@@ -33,7 +34,7 @@ class ClinicalSyncService {
     return (fb != null && fb.isNotEmpty) ? fb : null;
   }
 
-  // memory cache e patient er name/photo rakhe (demo mode + immediate UI update er jonno)
+  // memory cache e patient er name/photo rakhe (demo mode + instant UI update er jonno)
   void cachePatientMeta(String pid, {String? name, String? photoPath}) {
     if (pid.isEmpty) return;
     if (name?.trim().isNotEmpty == true) _names[pid] = name!.trim();
@@ -65,8 +66,10 @@ class ClinicalSyncService {
 
   // ---------- Date & Model Map Converters ----------
 
-  static DateTime _dt(dynamic v) => v is Timestamp ? v.toDate() : (v is String ? DateTime.tryParse(v) : null) ?? DateTime.now();
-  static DateTime? _dtNull(dynamic v) => v is Timestamp ? v.toDate() : (v is String ? DateTime.tryParse(v) : null);
+  static DateTime _dt(dynamic v) =>
+      v is Timestamp ? v.toDate() : (v is String ? DateTime.tryParse(v) : null) ?? DateTime.now();
+  static DateTime? _dtNull(dynamic v) =>
+      v is Timestamp ? v.toDate() : (v is String ? DateTime.tryParse(v) : null);
 
   static Map<String, dynamic> medicalHistoryToMap(MedicalHistory h) => {
         'allergies': h.allergies,
@@ -82,20 +85,37 @@ class ClinicalSyncService {
         'updatedAt': Timestamp.fromDate(h.updatedAt),
       };
 
+  // allergies blank thakleo BMI, bloodGroup ba emergency contact thakle record load korbe
   static MedicalHistory? medicalHistoryFromMap(Map<String, dynamic>? m) {
-    final allergies = (m?['allergies'] as String? ?? '').trim();
-    if (m == null || allergies.isEmpty) return null;
+    if (m == null) return null;
+    final allergies = (m['allergies'] as String? ?? '').trim();
+    final conditions = (m['conditions'] as String? ?? '').trim();
+    final surgeries = (m['surgeries'] as String? ?? '').trim();
+    final meds = (m['currentMedicines'] as String? ?? '').trim();
+    final blood = (m['bloodGroup'] as String? ?? '').trim();
+    final ecName = (m['emergencyContactName'] as String? ?? '').trim();
+    final height = (m['heightCm'] as num?)?.toDouble();
+    final weight = (m['weightKg'] as num?)?.toDouble();
+    final empty = allergies.isEmpty &&
+        conditions.isEmpty &&
+        surgeries.isEmpty &&
+        meds.isEmpty &&
+        blood.isEmpty &&
+        ecName.isEmpty &&
+        height == null &&
+        weight == null;
+    if (empty) return null;
     return MedicalHistory(
-      allergies: allergies,
-      conditions: m['conditions'] as String? ?? '',
-      surgeries: m['surgeries'] as String? ?? '',
-      currentMedicines: m['currentMedicines'] as String? ?? '',
-      bloodGroup: m['bloodGroup'] as String? ?? '',
-      emergencyContactName: m['emergencyContactName'] as String? ?? '',
-      emergencyContactRelationship: m['emergencyContactRelationship'] as String? ?? '',
-      emergencyContactPhone: m['emergencyContactPhone'] as String? ?? '',
-      heightCm: (m['heightCm'] as num?)?.toDouble(),
-      weightKg: (m['weightKg'] as num?)?.toDouble(),
+      allergies: allergies.isEmpty ? 'None' : allergies,
+      conditions: conditions,
+      surgeries: surgeries,
+      currentMedicines: meds,
+      bloodGroup: blood,
+      emergencyContactName: ecName,
+      emergencyContactRelationship: (m['emergencyContactRelationship'] as String? ?? '').trim(),
+      emergencyContactPhone: (m['emergencyContactPhone'] as String? ?? '').trim(),
+      heightCm: height,
+      weightKg: weight,
       updatedAt: _dt(m['updatedAt']),
     );
   }
@@ -181,13 +201,14 @@ class ClinicalSyncService {
         followUpAdvice: m['followUpAdvice'] as String? ?? '',
       );
 
-  // ---------- Firestore Writes ----------
+  // ---------- Firestore Writes (returns null on success, error msg on failure) ----------
 
-  Future<void> _merge(String pid, Map<String, dynamic> fields) async {
-    if (!_canSync || pid.isEmpty) return;
+  Future<String?> _merge(String pid, Map<String, dynamic> fields) async {
+    if (!_canSync || pid.isEmpty) return null;
     final u = authService.currentUser;
-    final name = (u != null && u.id == pid && u.name.trim().isNotEmpty) ? u.name.trim() : _names[pid];
-    final photo = (u != null && u.id == pid && (u.profilePhotoPath?.trim().isNotEmpty ?? false))
+    final isSelf = u != null && u.id == pid;
+    final name = (isSelf && u.name.trim().isNotEmpty) ? u.name.trim() : _names[pid];
+    final photo = (isSelf && (u.profilePhotoPath?.trim().isNotEmpty ?? false))
         ? u.profilePhotoPath!.trim()
         : _photos[pid];
     try {
@@ -198,34 +219,77 @@ class ClinicalSyncService {
         'updatedAt': FieldValue.serverTimestamp(),
         ...fields,
       }, SetOptions(merge: true));
+      return null;
+    } on FirebaseException catch (e) {
+      debugPrint('clinical sync error ($pid): ${e.code} ${e.message}');
+      return e.code == 'permission-denied'
+          ? 'Cloud sync blocked by Firestore permissions.'
+          : 'Could not sync to cloud (${e.code}).';
     } catch (e) {
       debugPrint('clinical sync error ($pid): $e');
+      return 'Could not sync to cloud. Check internet connection.';
     }
   }
 
-  Future<void> syncMedicalHistory(String pid) async {
+  Future<String?> syncMedicalHistory(String pid) async {
     final h = medicalHistoryStore.rawHistoryFor(pid);
-    if (!_canSync || h == null) return;
+    if (!_canSync || h == null) return null;
     final map = medicalHistoryToMap(h);
-    await _merge(pid, {'medicalHistory': map});
-    // patient nije edit korle users/{uid} e o mirror kore rakhi
+    final err = await _merge(pid, {'medicalHistory': map});
     if (authService.currentUser?.id == pid) {
-      try { await _db.collection('users').doc(pid).set({'medicalHistory': map}, SetOptions(merge: true)); } catch (_) {}
+      try {
+        await _db.collection('users').doc(pid).set({'medicalHistory': map}, SetOptions(merge: true));
+      } catch (_) {}
     }
+    return err;
   }
 
-  Future<void> syncPrescriptionData(String pid) => _merge(pid, {
-        'authorizedDoctors': prescriptionStore.authorizedDoctorIdsFor(pid),
-        'prescriptions': prescriptionStore.recordsFor(pid).map(_recToMap).toList(),
-        'prescriptionHistory': prescriptionStore.rawHistoryFor(pid).map((v) => {'number': v.number, 'at': Timestamp.fromDate(v.at), 'byName': v.byName, 'summary': v.summary}).toList(),
-        'doseLogs': prescriptionStore.doseLogsFor(pid).map((d) => {'medicationId': d.medicationId, 'at': Timestamp.fromDate(d.at), 'taken': d.taken, 'scheduledFor': d.scheduledFor != null ? Timestamp.fromDate(d.scheduledFor!) : null}).toList(),
-      });
+  // atomic arrayUnion/arrayRemove diye doctor access update kore (prescription ba history overwrite hoy na)
+  Future<String?> setDoctorAccessInCloud(String pid, String doctorId, {required bool grant}) async {
+    if (pid.isEmpty || doctorId.isEmpty) return null;
+    if (grant) {
+      prescriptionStore.preAuthorizeDoctor(pid, doctorId);
+    } else {
+      prescriptionStore.clearDoctorAccessLocal(pid, doctorId);
+    }
+    if (!_canSync) return null;
+    return _merge(pid, {
+      'authorizedDoctors': grant
+          ? FieldValue.arrayUnion([doctorId])
+          : FieldValue.arrayRemove([doctorId]),
+    });
+  }
 
-  Future<void> syncCheckupReports(String pid) => _merge(pid, {
+  Future<String?> authorizeDoctorInCloud(String pid, String doctorId) =>
+      setDoctorAccessInCloud(pid, doctorId, grant: true);
+
+  // doctor edit korle sudhu clinical fields sync korbe, patient er authorizedDoctors touch korbe na
+  Future<String?> syncPrescriptionData(String pid) {
+    final isSelf = authService.currentUser?.id == pid;
+    return _merge(pid, {
+      if (isSelf) 'authorizedDoctors': prescriptionStore.authorizedDoctorIdsFor(pid),
+      'prescriptions': prescriptionStore.recordsFor(pid).map(_recToMap).toList(),
+      'prescriptionHistory': prescriptionStore
+          .rawHistoryFor(pid)
+          .map((v) => {'number': v.number, 'at': Timestamp.fromDate(v.at), 'byName': v.byName, 'summary': v.summary})
+          .toList(),
+      'doseLogs': prescriptionStore
+          .doseLogsFor(pid)
+          .map((d) => {
+                'medicationId': d.medicationId,
+                'at': Timestamp.fromDate(d.at),
+                'taken': d.taken,
+                'scheduledFor': d.scheduledFor != null ? Timestamp.fromDate(d.scheduledFor!) : null,
+              })
+          .toList(),
+    });
+  }
+
+  Future<String?> syncCheckupReports(String pid) => _merge(pid, {
         'checkupReports': checkupReportStore.rawReportsFor(pid).map(_repToMap).toList(),
       });
 
-  Future<void> syncReminderTimes(String pid) => _merge(pid, {
+  Future<String?> syncReminderTimes(String pid) => _merge(pid, {
         'reminderTimes': {for (final e in reminderScheduleStore.customTimesMap.entries) '${e.key}': e.value},
       });
 
@@ -241,8 +305,24 @@ class ClinicalSyncService {
       patientId: pid,
       authorizedDoctors: (d['authorizedDoctors'] as List? ?? const []).map((e) => '$e').where((e) => e.isNotEmpty).toSet(),
       records: (d['prescriptions'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => _recFromMap(m, pid)).toList(),
-      history: (d['prescriptionHistory'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => PrescriptionVersion(number: (m['number'] as num?)?.toInt() ?? 1, at: _dt(m['at']), byName: m['byName'] as String? ?? 'Doctor', summary: m['summary'] as String? ?? '')).toList(),
-      doseLogs: (d['doseLogs'] as List? ?? const []).whereType<Map<String, dynamic>>().map((m) => DoseLog(medicationId: m['medicationId'] as String? ?? '', at: _dt(m['at']), taken: m['taken'] as bool? ?? false, scheduledFor: _dtNull(m['scheduledFor']))).toList(),
+      history: (d['prescriptionHistory'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((m) => PrescriptionVersion(
+                number: (m['number'] as num?)?.toInt() ?? 1,
+                at: _dt(m['at']),
+                byName: m['byName'] as String? ?? 'Doctor',
+                summary: m['summary'] as String? ?? '',
+              ))
+          .toList(),
+      doseLogs: (d['doseLogs'] as List? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map((m) => DoseLog(
+                medicationId: m['medicationId'] as String? ?? '',
+                at: _dt(m['at']),
+                taken: m['taken'] as bool? ?? false,
+                scheduledFor: _dtNull(m['scheduledFor']),
+              ))
+          .toList(),
     );
 
     final mh = medicalHistoryFromMap(d['medicalHistory'] as Map<String, dynamic>?);
@@ -265,7 +345,7 @@ class ClinicalSyncService {
     }
   }
 
-  // patient login korle tar puro clinical record load kore
+  // patient login korle tar puro clinical record load kore; doc na thakle create kore dey
   Future<void> loadForPatient(
     String pid, {
     String? patientName,
@@ -276,9 +356,14 @@ class ClinicalSyncService {
     cachePatientMeta(pid, name: patientName, photoPath: patientPhotoPath);
     if (!_canSync || pid.isEmpty) return;
     try {
-      final data = (await _db.collection(_col).doc(pid).get()).data();
-      if (data != null) _hydrate(pid, data, loadReminders: true);
-      // age photo upload kora thakle kintu patient_records e na thakle auto sync kore dey
+      final snap = await _db.collection(_col).doc(pid).get();
+      final data = snap.data();
+      if (data != null) {
+        _hydrate(pid, data, loadReminders: true);
+      } else {
+        // purano patient account er patient_records doc na thakle blank doc create kore rakhi
+        await _merge(pid, {'authorizedDoctors': <String>[]});
+      }
       final remotePhoto = (data?['patientPhotoPath'] as String? ?? '').trim();
       final localPhoto = patientPhotoPath?.trim() ?? '';
       if (localPhoto.isNotEmpty && remotePhoto != localPhoto) {
@@ -293,28 +378,57 @@ class ClinicalSyncService {
     }
   }
 
-  // doctor er jonno access dewa sob patient er record load kore
-  Future<void> loadForDoctor(String doctorId) async {
+  // doctor er jonno sob shared patient er record load kore:
+  // 1) fast collection query try kore
+  // 2) appointment e thaka protita patient er doc single-get fallback kore (Firestore rule jemon e thakuk kaj korbe!)
+  Future<void> loadForDoctor(String doctorId, {Iterable<String> extraPatientIds = const []}) async {
     initHooks();
     if (!_canSync || doctorId.isEmpty) return;
+
+    final loaded = <String>{};
     try {
       final snap = await _db.collection(_col).where('authorizedDoctors', arrayContains: doctorId).get();
       for (final doc in snap.docs) {
+        loaded.add(doc.id);
         _hydrate(doc.id, doc.data(), loadReminders: false);
       }
     } catch (e) {
-      debugPrint('doctor load error ($doctorId): $e');
+      debugPrint('doctor query fallback ($doctorId): $e');
+    }
+
+    // appointment theke sob patientId niye single-doc get check kori
+    final candidateIds = <String>{
+      ...clinicStore.appointmentsForDoctor(doctorId).map((a) => a.patientId),
+      ...extraPatientIds,
+    }..removeWhere((id) => id.isEmpty || loaded.contains(id));
+
+    if (candidateIds.isNotEmpty) {
+      await Future.wait([
+        for (final pid in candidateIds) refreshPatient(pid),
+      ]);
     }
   }
 
-  Future<void> refreshPatient(String pid) async {
+  // single patient er record cloud theke fresh pull kore; access revoke hole local cache clean kore
+  Future<bool> refreshPatient(String pid) async {
     initHooks();
-    if (!_canSync || pid.isEmpty) return;
+    if (!_canSync || pid.isEmpty) return false;
     try {
       final data = (await _db.collection(_col).doc(pid).get()).data();
-      if (data != null) _hydrate(pid, data, loadReminders: authService.currentUser?.id == pid);
+      if (data == null) return false;
+      _hydrate(pid, data, loadReminders: authService.currentUser?.id == pid);
+      return true;
+    } on FirebaseException catch (e) {
+      // doctor er access revoke hoye thakle local cache thekeo clear kore dey
+      final viewer = authService.currentUser;
+      if (e.code == 'permission-denied' && viewer != null && viewer.id != pid) {
+        prescriptionStore.clearDoctorAccessLocal(pid, viewer.id);
+      }
+      debugPrint('refresh error ($pid): ${e.code}');
+      return false;
     } catch (e) {
       debugPrint('refresh error ($pid): $e');
+      return false;
     }
   }
 

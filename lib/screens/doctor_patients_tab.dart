@@ -57,11 +57,19 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
   String _query = '';
   int _filter = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  // age doctors & appointments load kore tarpor clinical records pull kore (no race condition)
   Future<void> _refresh() async {
     await Future.wait([
+      clinicStore.loadDoctors(),
       clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true),
-      clinicalSyncService.loadForDoctor(widget.doctorId),
     ]);
+    await clinicalSyncService.loadForDoctor(widget.doctorId);
     if (mounted) setState(() {});
   }
 
@@ -140,7 +148,8 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
     if (!mounted || note == null) return;
     try {
       clinicStore.approveAppointment(a.id, widget.doctorId, note: note);
-      setState(() {});
+      await clinicalSyncService.loadForDoctor(widget.doctorId);
+      if (mounted) setState(() {});
     } on BookingException catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -207,73 +216,120 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
 
   void _openVisitInfoSheet(_PatientRosterItem item) {
     final visit = item.nextVisit ?? item.pendingRequest ?? item.latestVisit;
+    var checking = false;
+    String? statusNote;
+
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                ProfileAvatar(name: item.name, photoPath: item.photoPath, radius: 24),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.name, style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700)),
-                      Text('${two(item.appointmentCount)} Appointment${item.appointmentCount == 1 ? '' : 's'}',
-                          style: const TextStyle(fontSize: 13, color: kTextSub)),
-                    ],
-                  ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
                 ),
-              ],
-            ),
-            const Divider(height: 24, color: kBorder),
-            if (visit != null) ...[
-              Text('Latest Visit: ${formatDay(visit.start)} • ${formatDoctorAmPm(visit.start)}',
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kTextDark)),
-              if (visit.visitType.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text('Type: ${visit.visitType}', style: const TextStyle(fontSize: 13, color: kTextSub)),
-              ],
-              if (visit.note.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text('Note: ${visit.note}', style: const TextStyle(fontSize: 13, color: kTextSub)),
-              ],
-              const SizedBox(height: 12),
-            ],
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: kPrimaryBlueSoft, borderRadius: BorderRadius.circular(14)),
-              child: const Row(
+              ),
+              const SizedBox(height: 16),
+              Row(
                 children: [
-                  Icon(CupertinoIcons.shield, size: 18, color: kPrimaryBlue),
-                  SizedBox(width: 10),
+                  ProfileAvatar(name: item.name, photoPath: item.photoPath, radius: 24),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      'Medical history & prescriptions unlock once this patient grants you Doctor Access.',
-                      style: TextStyle(fontSize: 12.5, color: kTextDark, height: 1.35),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.name, style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700)),
+                        Text('${two(item.appointmentCount)} Appointment${item.appointmentCount == 1 ? '' : 's'}',
+                            style: const TextStyle(fontSize: 13, color: kTextSub)),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+              const Divider(height: 24, color: kBorder),
+              if (visit != null) ...[
+                Text('Latest Visit: ${formatDay(visit.start)} • ${formatDoctorAmPm(visit.start)}',
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: kTextDark)),
+                if (visit.visitType.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('Type: ${visit.visitType}', style: const TextStyle(fontSize: 13, color: kTextSub)),
+                ],
+                if (visit.note.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('Note: ${visit.note}', style: const TextStyle(fontSize: 13, color: kTextSub)),
+                ],
+                const SizedBox(height: 12),
+              ],
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: kPrimaryBlueSoft, borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  children: [
+                    const Icon(CupertinoIcons.shield, size: 18, color: kPrimaryBlue),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        statusNote ??
+                            'Ask ${item.name} to tap "Share Records with Doctor" on their Visits tab (or Profile → Doctor Access), then tap Refresh below.',
+                        style: const TextStyle(fontSize: 12.5, color: kTextDark, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: checking
+                      ? null
+                      : () async {
+                          setSheet(() => checking = true);
+                          // direct patient doc pull kore check kori access peyeche kina
+                          await clinicalSyncService.refreshPatient(item.patientId);
+                          await _refresh();
+                          final unlocked = prescriptionStore.hasAccess(item.patientId, widget.doctorId);
+                          if (!ctx.mounted) return;
+                          if (unlocked) {
+                            Navigator.pop(ctx);
+                            final refreshed = _buildRoster().where((e) => e.patientId == item.patientId);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Records unlocked for ${item.name}!')),
+                              );
+                              if (refreshed.isNotEmpty) _openRecordsSheet(refreshed.first);
+                            }
+                          } else {
+                            setSheet(() {
+                              checking = false;
+                              statusNote =
+                                  'Still not shared by ${item.name}. On the patient app, open Visits → tap "Share Records with Doctor".';
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
+                  icon: checking
+                      ? const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Icon(CupertinoIcons.refresh, size: 16),
+                  label: Text(checking ? 'Checking Access...' : 'Refresh Access Status'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -507,24 +563,38 @@ class _DoctorPatientsTabState extends State<DoctorPatientsTab> {
           Row(
             children: item.hasSharedRecords
                 ? [
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => PrescriptionsScreen(patientId: item.patientId, isDoctor: true),
+                    if (item.pendingRequest != null) ...[
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => _approvePending(item.pendingRequest!),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: kPrimaryBlue,
+                            minimumSize: const Size(0, 44),
                           ),
-                        ).then((_) {
-                          if (mounted) setState(() {});
-                        }),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: kInkBlack,
-                          minimumSize: const Size(0, 44),
+                          child: const Text('Approve'),
                         ),
-                        child: const Text('Prescriptions'),
                       ),
-                    ),
-                    const SizedBox(width: 10),
+                      const SizedBox(width: 10),
+                    ] else ...[
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PrescriptionsScreen(patientId: item.patientId, isDoctor: true),
+                            ),
+                          ).then((_) {
+                            if (mounted) setState(() {});
+                          }),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: kInkBlack,
+                            minimumSize: const Size(0, 44),
+                          ),
+                          child: const Text('Prescriptions'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () => _openRecordsSheet(item),

@@ -12,6 +12,7 @@ import '../utils/app_colors.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_ui.dart';
 import 'doctor_home_page.dart' show DoctorBellButton, doctorAlertCount, formatDoctorAmPm;
+import 'medical_history_screen.dart';
 import 'prescriptions_screen.dart';
 
 const int _kFirstHour = 8;
@@ -284,18 +285,39 @@ class _DoctorScheduleTabState extends State<DoctorScheduleTab> {
             ],
             if (hasAccess) ...[
               const SizedBox(height: 16),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: kInkBlack),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => PrescriptionsScreen(patientId: appt.patientId, isDoctor: true),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => PrescriptionsScreen(patientId: appt.patientId, isDoctor: true),
+                          ),
+                        );
+                      },
+                      child: const Text('Prescriptions'),
                     ),
-                  );
-                },
-                child: const Text('Open Patient Prescriptions'),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => MedicalHistoryScreen(patientId: appt.patientId),
+                          ),
+                        );
+                      },
+                      child: const Text('Patient Info'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ],

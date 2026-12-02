@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/prescription_models.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/medical_history_store.dart';
 import '../services/prescription_store.dart';
 import '../utils/allergy_check.dart';
@@ -32,6 +33,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
     text: widget.existing != null ? '${widget.existing!.remainingDoses}' : '',
   );
   late int _times = widget.existing?.timesPerDay ?? 1;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -65,6 +67,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
       }
     }
 
+    setState(() => _saving = true);
     try {
       if (existing == null) {
         prescriptionStore.addMedication(
@@ -90,9 +93,22 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           ),
         );
       }
-      Navigator.pop(context);
+      final syncErr = await clinicalSyncService.syncPrescriptionData(widget.patientId);
+      if (!mounted) return;
+      if (syncErr != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(syncErr)));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(existing == null ? 'Medication added.' : 'Medication updated.')),
+        );
+        Navigator.pop(context);
+      }
     } on PrescriptionException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -132,9 +148,9 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                     TextField(controller: _note, maxLines: 2, decoration: const InputDecoration(labelText: 'Instructions (optional)')),
                     const SizedBox(height: 18),
                     ElevatedButton(
-                      onPressed: _save,
+                      onPressed: _saving ? null : _save,
                       style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
-                      child: Text(isEdit ? 'Save Changes' : 'Add Medication'),
+                      child: Text(_saving ? 'Saving...' : (isEdit ? 'Save Changes' : 'Add Medication')),
                     ),
                   ],
                 ),

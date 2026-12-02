@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/prescription_models.dart';
+import '../services/clinical_sync_service.dart';
 import '../services/medical_history_store.dart';
 import '../services/prescription_store.dart';
 import '../utils/allergy_check.dart';
@@ -29,6 +30,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
   final List<_TestDraft> _tests = [];
   final List<_MedDraft> _removedMeds = [];
   final List<_TestDraft> _removedTests = [];
+  bool _saving = false;
 
   @override
   void initState() {
@@ -109,6 +111,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
       if (!ok || !mounted) return;
     }
 
+    setState(() => _saving = true);
     try {
       prescriptionStore.createPrescription(
         patientId: widget.patientId,
@@ -116,9 +119,19 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
         medications: medsList,
         recommendedTests: testsList,
       );
-      Navigator.pop(context);
+      // Firestore e save complete howa porjonto wait kore jate patient sathe sathe dekhte pay
+      final syncErr = await clinicalSyncService.syncPrescriptionData(widget.patientId);
+      if (!mounted) return;
+      if (syncErr != null) {
+        _toast(syncErr);
+      } else {
+        _toast('Prescription saved.');
+        Navigator.pop(context);
+      }
     } on PrescriptionException catch (e) {
-      _toast(e.message);
+      if (mounted) _toast(e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -150,9 +163,9 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
             for (int i = 0; i < _tests.length; i++) _testCard(i),
             const SizedBox(height: 22),
             ElevatedButton(
-              onPressed: _submit,
+              onPressed: _saving ? null : _submit,
               style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
-              child: const Text('Submit Prescription'),
+              child: Text(_saving ? 'Saving...' : 'Submit Prescription'),
             ),
           ],
         ),

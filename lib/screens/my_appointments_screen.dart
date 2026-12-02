@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import '../models/app_models.dart';
 import '../services/auth_service.dart';
 import '../services/clinic_store.dart';
+import '../services/clinical_sync_service.dart';
+import '../services/prescription_store.dart';
 import '../services/payment_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_colors.dart';
@@ -31,8 +33,38 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
     await Future.wait([
       clinicStore.loadDoctors(),
       clinicStore.loadAppointmentsForUser(user.id, isDoctor: false),
+      clinicalSyncService.loadForPatient(user.id, patientName: user.name, patientPhotoPath: user.profilePhotoPath),
     ]);
     if (mounted) setState(() {});
+  }
+
+  // approved appointment card thekei 1 tap e doctor k medical records share ba revoke kore
+  Future<void> _toggleShareRecords(Appointment a) async {
+    final user = authService.currentUser;
+    if (user == null) return;
+    final shared = prescriptionStore.hasAccess(user.id, a.doctorId);
+    try {
+      if (shared) {
+        prescriptionStore.revokeAccess(user.id, a.doctorId);
+      } else {
+        prescriptionStore.grantAccess(user.id, a.doctorId);
+      }
+      final err = await clinicalSyncService.setDoctorAccessInCloud(user.id, a.doctorId, grant: !shared);
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err ??
+              (shared
+                  ? 'Medical record access revoked for this doctor.'
+                  : 'Records shared — doctor can now view history & prescribe medicines.')),
+        ),
+      );
+    } on PrescriptionException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
   }
 
   String _fmtAmPm(DateTime dt) {
@@ -315,8 +347,23 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> {
               style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
             ),
           ],
-          if (canCancel) ...[
+          if (a.status == AppointmentStatus.approved) ...[
             const SizedBox(height: 14),
+            Builder(builder: (_) {
+              final uid = authService.currentUser?.id ?? '';
+              final shared = uid.isNotEmpty && prescriptionStore.hasAccess(uid, a.doctorId);
+              return GlassPillButton(
+                label: shared ? 'Records Shared ✓' : 'Share Records with Doctor',
+                icon: shared ? CupertinoIcons.checkmark_shield_fill : CupertinoIcons.shield_lefthalf_fill,
+                tintColor: kPrimaryBlue,
+                primary: true,
+                height: 42,
+                onTap: () => _toggleShareRecords(a),
+              );
+            }),
+          ],
+          if (canCancel) ...[
+            const SizedBox(height: 10),
             GlassPillButton(
               label: a.status == AppointmentStatus.approved
                   ? 'Cancel Appointment'

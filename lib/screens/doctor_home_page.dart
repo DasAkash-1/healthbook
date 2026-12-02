@@ -109,12 +109,13 @@ class _DoctorHomePageState extends State<DoctorHomePage> {
     final id = authService.currentUser?.id;
     if (id == null) return;
     clinicalSyncService.initHooks();
+    // age doctors & appointments load kore tarpor clinical records pull kore
     await Future.wait([
       clinicStore.loadDoctors(),
       clinicStore.loadAppointmentsForUser(id, isDoctor: true),
-      clinicalSyncService.loadForDoctor(id),
       paymentService.loadPaymentsForUser(userId: id, isDoctor: true),
     ]);
+    await clinicalSyncService.loadForDoctor(id);
     if (mounted) setState(() {});
   }
 
@@ -212,7 +213,8 @@ class _DashboardTabState extends State<_DashboardTab> {
     if (!mounted || note == null) return;
     try {
       clinicStore.approveAppointment(a.id, widget.doctorId, note: note);
-      setState(() {});
+      await clinicalSyncService.loadForDoctor(widget.doctorId);
+      if (mounted) setState(() {});
     } on BookingException catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }

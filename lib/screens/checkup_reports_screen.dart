@@ -158,6 +158,7 @@ class _CreateReportSheetState extends State<_CreateReportSheet> {
   final _weightCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _followCtrl = TextEditingController();
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -171,11 +172,12 @@ class _CreateReportSheetState extends State<_CreateReportSheet> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final pulse = _pulseCtrl.text.trim().isEmpty ? null : int.tryParse(_pulseCtrl.text.trim());
     final temp = _tempCtrl.text.trim().isEmpty ? null : double.tryParse(_tempCtrl.text.trim());
     final weight = _weightCtrl.text.trim().isEmpty ? null : double.tryParse(_weightCtrl.text.trim());
 
+    setState(() => _saving = true);
     try {
       checkupReportStore.createReport(
         patientId: widget.patientId,
@@ -188,9 +190,19 @@ class _CreateReportSheetState extends State<_CreateReportSheet> {
         clinicalNotes: _notesCtrl.text,
         followUpAdvice: _followCtrl.text,
       );
-      Navigator.pop(context, true);
+      final syncErr = await clinicalSyncService.syncCheckupReports(widget.patientId);
+      if (!mounted) return;
+      if (syncErr != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(syncErr)));
+      } else {
+        Navigator.pop(context, true);
+      }
     } on CheckupReportException catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -228,9 +240,9 @@ class _CreateReportSheetState extends State<_CreateReportSheet> {
             TextField(controller: _followCtrl, decoration: const InputDecoration(labelText: 'Follow-up Advice')),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: _save,
-              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
-              child: const Text('Save Checkup Report'),
+              onPressed: _saving ? null : _save,
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
+              child: Text(_saving ? 'Saving...' : 'Save Checkup Report'),
             ),
           ],
         ),

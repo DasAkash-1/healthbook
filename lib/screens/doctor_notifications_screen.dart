@@ -34,10 +34,8 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
   late int _filter = widget.initialFilter;
 
   Future<void> _refresh() async {
-    await Future.wait([
-      clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true),
-      clinicalSyncService.loadForDoctor(widget.doctorId),
-    ]);
+    await clinicStore.loadAppointmentsForUser(widget.doctorId, isDoctor: true);
+    await clinicalSyncService.loadForDoctor(widget.doctorId);
     if (mounted) setState(() {});
   }
 
@@ -69,7 +67,8 @@ class _DoctorNotificationsScreenState extends State<DoctorNotificationsScreen> {
     if (!mounted || note == null) return;
     try {
       clinicStore.approveAppointment(a.id, widget.doctorId, note: note);
-      setState(() {});
+      await clinicalSyncService.loadForDoctor(widget.doctorId);
+      if (mounted) setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Approved appointment for ${a.patientName}.')),
       );

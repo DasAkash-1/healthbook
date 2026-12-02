@@ -130,6 +130,17 @@ class PrescriptionStore {
     _notifyChanged(patientId);
   }
 
+  // patient booking korar somoy "Share medical records" ON rakhle doctor k age thekei access dey
+  void preAuthorizeDoctor(String patientId, String doctorId) {
+    if (patientId.isEmpty || doctorId.isEmpty) return;
+    _access.putIfAbsent(patientId, () => <String>{}).add(doctorId);
+  }
+
+  // cloud theke access revoked pele local cache theke doctorId bad dey (Firestore write charai)
+  void clearDoctorAccessLocal(String patientId, String doctorId) {
+    _access[patientId]?.remove(doctorId);
+  }
+
   void revokeAccess(String patientId, String doctorId) {
     _access[patientId]?.remove(doctorId);
     _notifyChanged(patientId);

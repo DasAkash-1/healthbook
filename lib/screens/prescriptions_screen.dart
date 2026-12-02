@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../models/prescription_models.dart';
 import '../services/auth_service.dart';
+import '../services/clinic_store.dart';
 import '../services/clinical_sync_service.dart';
 import '../services/prescription_store.dart';
 import '../services/reminder_schedule_store.dart';
@@ -385,7 +386,10 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
         doctorId: _viewerId,
         medicationId: m.id,
       );
+      final syncErr = await clinicalSyncService.syncPrescriptionData(widget.patientId);
+      if (!mounted) return;
       _refresh();
+      _toast(syncErr ?? 'Removed ${m.name}.');
     } on PrescriptionException catch (e) {
       _toast(e.message);
     }
@@ -405,6 +409,17 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
         actions: [
           if (isPatient)
             IconButton(icon: const Icon(CupertinoIcons.alarm, size: 21), onPressed: _openReminderDialog),
+          if (widget.isDoctor && canView)
+            IconButton(
+              tooltip: 'Add Medicine',
+              icon: const Icon(CupertinoIcons.capsule_fill, size: 20),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MedicationFormScreen(patientId: widget.patientId, doctorId: _viewerId),
+                ),
+              ).then((_) => _refresh()),
+            ),
           if (canView)
             IconButton(
               icon: const Icon(CupertinoIcons.doc_plaintext, size: 21),
@@ -457,9 +472,36 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               subtitle: 'This prescription is not shared with you.',
               accentColor: kPrimaryBlue,
             )
-          : ListView(
-              padding: const EdgeInsets.all(20),
+          : RefreshIndicator(
+              color: kPrimaryBlue,
+              onRefresh: _syncFromCloud,
+              child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
               children: [
+                if (widget.isDoctor && !clinicStore.isVerified(_viewerId)) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: kPeachSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: kPeach),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(CupertinoIcons.exclamationmark_triangle_fill, color: kPeachText, size: 18),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Your doctor profile is pending verification. Set verified: true in Firestore doctors/{uid} to add or edit prescriptions.',
+                            style: TextStyle(fontSize: 12.5, color: kPeachInk, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (isPatient) ...[
                   Card(
                     child: Padding(
@@ -548,6 +590,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                 else
                   for (final e in entries) _medCard(e),
               ],
+              ),
             ),
     );
   }
