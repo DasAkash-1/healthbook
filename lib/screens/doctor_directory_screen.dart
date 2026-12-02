@@ -13,7 +13,10 @@ import '../widgets/app_ui.dart';
 import '../widgets/chamber_map.dart';
 import 'doctor_detail_screen.dart';
 
-// Specialist Directory — List, Map ar Nearest Doctor filter (locationStore e save thake)
+// doctor directory sort mode (name A-Z, newest registered, experience)
+enum _DoctorSort { name, newest, experience }
+
+// Specialist Directory — List, Map, Nearest filter ar Sort control
 class DoctorDirectoryScreen extends StatefulWidget {
   final String? initialSpecialty;
   const DoctorDirectoryScreen({super.key, this.initialSpecialty});
@@ -24,9 +27,11 @@ class DoctorDirectoryScreen extends StatefulWidget {
 
 class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
   final _mapCtrl = MapController();
+  final _searchCtrl = TextEditingController();
   String _query = '';
   String? _specialty;
   int _tab = 0; // 0 = All, 1 = Available, 2 = Nearest
+  _DoctorSort _sort = _DoctorSort.name;
   bool _mapView = false;
   String? _selectedId;
 
@@ -37,6 +42,102 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     // profile location load kore (same user hole custom search location reset kore na)
     locationStore.syncFromUser(authService.currentUser);
   }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  ////
+  // doctor sort logic (Nearest active thakle distance, naile Name / Newest / Experience)
+  //
+  List<Doctor> _applySort(List<Doctor> found) {
+    if (_tab == 2) return sortByNearest(found, locationStore.activePoint);
+    final list = List<Doctor>.from(found);
+    list.sort((a, b) {
+      switch (_sort) {
+        case _DoctorSort.name:
+          return doctorSortKey(a.name).compareTo(doctorSortKey(b.name));
+        case _DoctorSort.newest:
+          // newest registered age ashbe, seeded doctor gula pore
+          final ta = a.createdAt?.millisecondsSinceEpoch ?? -1;
+          final tb = b.createdAt?.millisecondsSinceEpoch ?? -1;
+          final cmp = tb.compareTo(ta);
+          return cmp != 0 ? cmp : doctorSortKey(a.name).compareTo(doctorSortKey(b.name));
+        case _DoctorSort.experience:
+          final cmp = b.yearsOfExperience.compareTo(a.yearsOfExperience);
+          return cmp != 0 ? cmp : doctorSortKey(a.name).compareTo(doctorSortKey(b.name));
+      }
+    });
+    return list;
+  }
+  //
+
+  ////
+  // sort bottom sheet (Name A-Z, Newest Registered, Most Experienced)
+  //
+  void _openSortSheet() {
+    const options = [
+      (_DoctorSort.name, CupertinoIcons.textformat_abc, 'Name (A–Z)', 'Alphabetical by doctor name'),
+      (_DoctorSort.newest, CupertinoIcons.sparkles, 'Newest Registered', 'Most recently joined specialists first'),
+      (_DoctorSort.experience, CupertinoIcons.briefcase_fill, 'Most Experienced', 'Highest years of practice first'),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: kCard,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: kBorder, borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text('Sort Specialists', style: AppTheme.display(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 8),
+              for (final (mode, icon, title, sub) in options)
+                ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  leading: PastelIconCircle(
+                    icon: icon,
+                    bg: _tab != 2 && _sort == mode ? kPrimaryBlueSoft : kCanvas,
+                    iconColor: _tab != 2 && _sort == mode ? kPrimaryBlue : kInkBlack,
+                    size: 38,
+                    iconSize: 18,
+                  ),
+                  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  subtitle: Text(sub, style: const TextStyle(fontSize: 12, color: kTextSub)),
+                  trailing: _tab != 2 && _sort == mode
+                      ? const Icon(CupertinoIcons.checkmark_circle_fill, color: kPrimaryBlue, size: 20)
+                      : null,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _sort = mode;
+                      // Nearest tab e thakle All e switch kore jate selected sort sathe sathe dekhay
+                      if (_tab == 2) _tab = 0;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  //
 
   // Search tab theke custom location pick kore (screen change holeo locationStore e thake)
   Future<void> _pickMyLocation() async {
@@ -85,14 +186,12 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userPoint = locationStore.activePoint;
     final found = clinicStore.searchDoctors(query: _query, specialty: _specialty, availableOnly: _tab == 1);
-    // Nearest tab e thakle shortest distance onujayi sort, naile verified age
-    final doctors = _tab == 2
-        ? sortByNearest(found, userPoint)
-        : [...found.where((d) => clinicStore.isVerified(d.id)), ...found.where((d) => !clinicStore.isVerified(d.id))];
-    final verifiedAll = clinicStore.doctors.where((d) => clinicStore.isVerified(d.id)).toList();
+    final doctors = _applySort(found);
+    final verifiedAll = clinicStore.doctors.where((d) => clinicStore.isVerified(d.id)).toList()
+      ..sort((a, b) => doctorSortKey(a.name).compareTo(doctorSortKey(b.name)));
     final selectedDoc = doctors.isEmpty ? null : doctors.firstWhere((d) => d.id == _selectedId, orElse: () => doctors.first);
+    final customSortActive = _tab != 2 && _sort != _DoctorSort.name;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -128,25 +227,53 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                   ]),
                 ),
 
-                // search bar
+                ////
+                // search bar + sort icon button
+                //
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: kCard,
-                      hintText: 'Search doctor, specialty or area',
-                      prefixIcon: const Icon(CupertinoIcons.search, color: kInkBlack, size: 19),
-                      suffixIcon: _query.isNotEmpty
-                          ? IconButton(icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 18, color: kTextMuted), onPressed: () => setState(() => _query = ''))
-                          : null,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kBorder)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kBorder)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kPrimaryBlue, width: 1.6)),
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: kCard,
+                            hintText: 'Search doctor, specialty or area',
+                            prefixIcon: const Icon(CupertinoIcons.search, color: kInkBlack, size: 19),
+                            suffixIcon: _query.isNotEmpty
+                                ? IconButton(
+                                    icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 18, color: kTextMuted),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _query = '');
+                                    },
+                                  )
+                                : null,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kBorder)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kBorder)),
+                            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: const BorderSide(color: kPrimaryBlue, width: 1.6)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Tooltip(
+                        message: 'Sort specialists',
+                        child: IosCircleButton(
+                          icon: CupertinoIcons.arrow_up_arrow_down,
+                          size: 48,
+                          bgColor: customSortActive ? kPrimaryBlue : kCard,
+                          borderColor: customSortActive ? kPrimaryBlue : kBorder,
+                          iconColor: customSortActive ? Colors.white : kInkBlack,
+                          onTap: _openSortSheet,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                //
 
                 // user er active location strip (custom pick korle screen change holeo thake)
                 Padding(
@@ -180,73 +307,90 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                   ),
                 ),
 
-                // verified doctor avatar strip (list mode e dekhay)
+                ////
+                // quick top circle avatar strip (first name dekhay, 20px box er bhitore clipped)
+                //
                 if (!_mapView && verifiedAll.isNotEmpty) ...[
-                  SizedBox(
-                    height: 76,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: verifiedAll.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 14),
-                      itemBuilder: (_, i) {
-                        final d = verifiedAll[i];
-                        return GestureDetector(
-                          onTap: () => _openDoctor(d),
-                          child: Column(children: [
-                            Stack(children: [
-                              ProfileAvatar(name: d.name, photoPath: d.profilePhotoPath, radius: 26),
-                              if (clinicStore.hasAvailability(d.id))
-                                Positioned(
-                                  right: 1,
-                                  bottom: 1,
-                                  child: Container(
-                                    width: 12,
-                                    height: 12,
-                                    decoration: BoxDecoration(color: kPrimaryBlue, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: SizedBox(
+                      height: 76,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.hardEdge,
+                        itemCount: verifiedAll.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 14),
+                        itemBuilder: (_, i) {
+                          final d = verifiedAll[i];
+                          return GestureDetector(
+                            onTap: () => _openDoctor(d),
+                            child: Column(children: [
+                              Stack(children: [
+                                ProfileAvatar(name: d.name, photoPath: d.profilePhotoPath, radius: 26),
+                                if (clinicStore.hasAvailability(d.id))
+                                  Positioned(
+                                    right: 1,
+                                    bottom: 1,
+                                    child: Container(
+                                      width: 12,
+                                      height: 12,
+                                      decoration: BoxDecoration(color: kPrimaryBlue, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                                    ),
                                   ),
+                              ]),
+                              const SizedBox(height: 5),
+                              SizedBox(
+                                width: 58,
+                                child: Text(
+                                  doctorFirstName(d.name),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: kTextDark),
                                 ),
+                              ),
                             ]),
-                            const SizedBox(height: 5),
-                            SizedBox(
-                              width: 58,
-                              child: Text(d.name.replaceFirst('Dr. ', '').split(' ').first, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: kTextDark)),
-                            ),
-                          ]),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
                 ],
+                //
 
-                // All / Available / Nearest segmented toggle
+                ////
+                // All / Available / Nearest segmented bar (shared obsidian pill)
+                //
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(28)),
-                    child: Row(children: [
-                      _seg('All', _tab == 0, () => setState(() => _tab = 0)),
-                      _seg('Available', _tab == 1, () => setState(() => _tab = 1)),
-                      _seg('Nearest', _tab == 2, () => setState(() => _tab = 2)),
-                    ]),
+                  child: SegmentedPillBar(
+                    selectedIndex: _tab,
+                    onChanged: (i) => setState(() => _tab = i),
+                    labels: const ['All', 'Available', 'Nearest'],
                   ),
                 ),
+                //
                 const SizedBox(height: 10),
 
-                // specialty filter chips
-                SizedBox(
-                  height: 36,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    children: [
-                      _chip('All', _specialty == null, () => setState(() => _specialty = null)),
-                      for (final s in clinicStore.specialties) _chip(s, _specialty == s, () => setState(() => _specialty = s)),
-                    ],
+                ////
+                // doctor specialty filter chips (box er bhitore clipped thake, baire jay na)
+                //
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.hardEdge,
+                      children: [
+                        _chip('All', _specialty == null, () => setState(() => _specialty = null)),
+                        for (final s in clinicStore.specialties) _chip(s, _specialty == s, () => setState(() => _specialty = s)),
+                      ],
+                    ),
                   ),
                 ),
+                //
                 const SizedBox(height: 12),
 
                 // list view ba interactive map view
@@ -257,7 +401,10 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                           title: 'No specialists found',
                           subtitle: 'Try another search keyword or clear filters.',
                           actionLabel: 'Reset',
-                          onAction: () => setState(() { _query = ''; _specialty = null; _tab = 0; }),
+                          onAction: () {
+                            _searchCtrl.clear();
+                            setState(() { _query = ''; _specialty = null; _tab = 0; _sort = _DoctorSort.name; });
+                          },
                         )
                       : (_mapView
                           ? _mapSection(doctors, selectedDoc)
@@ -347,6 +494,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     final slots = verified ? _nextSlots(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : 800.0;
     final km = formatDistance(distanceKm(locationStore.activePoint, doc));
+    final displayName = formatDoctorName(doc.name);
 
     return GestureDetector(
       onTap: verified ? () => _openDoctor(doc) : null,
@@ -354,12 +502,12 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
         padding: const EdgeInsets.all(12),
         decoration: mapFloatDecoration(radius: 22),
         child: Row(children: [
-          DoctorPortrait(name: doc.name, photoPath: doc.profilePhotoPath, width: 70, height: 84, radius: 16),
+          DoctorPortrait(name: displayName, photoPath: doc.profilePhotoPath, width: 70, height: 84, radius: 16),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
-                Expanded(child: Text(doc.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.display(fontSize: 15.5, fontWeight: FontWeight.w700))),
+                Expanded(child: Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.display(fontSize: 15.5, fontWeight: FontWeight.w700))),
                 if (verified) const Icon(CupertinoIcons.checkmark_seal_fill, size: 15, color: kPrimaryBlue),
               ]),
               Text('${doc.specialty}${doc.yearsOfExperience > 0 ? ' • ${doc.yearsOfExperience}+ yrs' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: kTextSub)),
@@ -370,7 +518,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                 ),
               const SizedBox(height: 8),
               Row(children: [
-                if (fee != null) _pill(formatBdt(fee), kInkBlack, Colors.white),
+                if (fee != null) _feePill(formatBdt(fee)),
                 const SizedBox(width: 6),
                 _pill(km, kBgSuccess, kTextSuccess),
                 const Spacer(),
@@ -383,11 +531,15 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
     );
   }
 
+  ////
+  // doctor directory card (full "Dr." name, chamber distance, slots & obsidian fee pill)
+  //
   Widget _doctorCard(Doctor doc, {bool isClosest = false}) {
     final verified = clinicStore.isVerified(doc.id);
     final slots = verified ? _nextSlots(doc.id) : const <DateTime>[];
     final fee = slots.isNotEmpty ? clinicStore.feeForSlot(doc.id, slots.first) : null;
     final km = formatDistance(distanceKm(locationStore.activePoint, doc));
+    final displayName = formatDoctorName(doc.name);
 
     return Container(
       decoration: BoxDecoration(color: kCanvas, borderRadius: BorderRadius.circular(24), border: Border.all(color: isClosest ? kPrimaryBlue : kBorder.withValues(alpha: 0.75))),
@@ -397,12 +549,12 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            DoctorPortrait(name: doc.name, photoPath: doc.profilePhotoPath, width: 82, height: 98, radius: 18),
+            DoctorPortrait(name: displayName, photoPath: doc.profilePhotoPath, width: 82, height: 98, radius: 18),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Expanded(child: Text(doc.name, style: AppTheme.display(fontSize: 16.5, fontWeight: FontWeight.w700))),
+                  Expanded(child: Text(displayName, style: AppTheme.display(fontSize: 16.5, fontWeight: FontWeight.w700))),
                   if (verified) const Icon(CupertinoIcons.checkmark_seal_fill, size: 17, color: kPrimaryBlue),
                 ]),
                 Text('${doc.specialty}${doc.yearsOfExperience > 0 ? ' • ${doc.yearsOfExperience}+ yrs' : ''}', style: const TextStyle(fontSize: 13, color: kTextSub, fontWeight: FontWeight.w500)),
@@ -432,7 +584,7 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
                           _pill('${two(slots[i].hour)}:${two(slots[i].minute)}', i == 0 ? kPrimaryBlue : kCard, i == 0 ? Colors.white : kTextDark),
                       ]),
                     ),
-                    if (fee != null) _pill(formatBdt(fee), kInkBlack, Colors.white),
+                    if (fee != null) _feePill(formatBdt(fee)),
                   ]),
               ]),
             ),
@@ -441,23 +593,18 @@ class _DoctorDirectoryScreenState extends State<DoctorDirectoryScreen> {
       ),
     );
   }
+  //
+
+  Widget _feePill(String label) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: obsidianBoxDecoration(radius: 11),
+        child: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
+      );
 
   Widget _pill(String label, Color bg, Color fg) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(11)),
         child: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
-      );
-
-  Widget _seg(String text, bool active, VoidCallback onTap) => Expanded(
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            decoration: BoxDecoration(color: active ? kInkBlack : Colors.transparent, borderRadius: BorderRadius.circular(24)),
-            child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: active ? Colors.white : kTextSub)),
-          ),
-        ),
       );
 
   Widget _chip(String label, bool sel, VoidCallback onTap) => Padding(

@@ -46,3 +46,23 @@ String maskEmail(String email) {
   final visible = parts[0].length <= 2 ? parts[0][0] : parts[0].substring(0, 2);
   return '$visible***@${parts[1]}';
 }
+
+////
+// doctor name formatter (auto "Dr." prefix + quick circle strip er first name + A-Z sort key)
+//
+String formatDoctorName(String raw) {
+  final clean = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (clean.isEmpty) return '';
+  final stripped = clean.replaceFirst(RegExp(r'^dr\.?\s+', caseSensitive: false), '');
+  return stripped.isEmpty ? clean : 'Dr. $stripped';
+}
+
+String doctorFirstName(String name) {
+  final stripped = name.trim().replaceFirst(RegExp(r'^dr\.?\s+', caseSensitive: false), '').trim();
+  if (stripped.isEmpty) return name.trim();
+  return stripped.split(RegExp(r'\s+')).first;
+}
+
+String doctorSortKey(String name) =>
+    name.trim().replaceFirst(RegExp(r'^dr\.?\s+', caseSensitive: false), '').trim().toLowerCase();
+//

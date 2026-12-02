@@ -114,6 +114,7 @@ class Doctor {
   final String homeAddress;
   final DateTime? dateOfBirth;
   final String phone;
+  final DateTime? createdAt; // newest registered sort er jonno
 
   const Doctor({
     required this.id,
@@ -133,6 +134,7 @@ class Doctor {
     this.homeAddress = '',
     this.dateOfBirth,
     this.phone = '',
+    this.createdAt,
   });
 
   Doctor copyWith({
@@ -152,6 +154,7 @@ class Doctor {
     String? homeAddress,
     DateTime? dateOfBirth,
     String? phone,
+    DateTime? createdAt,
   }) {
     return Doctor(
       id: id,
@@ -171,6 +174,7 @@ class Doctor {
       homeAddress: homeAddress ?? this.homeAddress,
       dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       phone: phone ?? this.phone,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 

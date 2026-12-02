@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_models.dart';
+import '../utils/formatters.dart';
 import 'auth_service.dart' show kUseDemoMode;
 
 // Longest note a doctor can add when approving a request.
@@ -140,9 +141,12 @@ class ClinicStore {
     for (final doc in snap.docs) {
       final data = doc.data();
 
+      ////
+      // firestore doctor load (auto "Dr." prefix + createdAt newest sort er jonno)
+      //
       addDoctor(Doctor(
         id: doc.id,
-        name: data['name'] as String? ?? '',
+        name: formatDoctorName(data['name'] as String? ?? ''),
         specialty: data['specialty'] as String? ?? '',
         licenseNumber: data['licenseNumber'] as String? ?? '',
         profilePhotoPath: data['profilePhotoPath'] as String? ?? '',
@@ -156,7 +160,9 @@ class ClinicStore {
         qualifications: (data['qualifications'] as List<dynamic>? ?? [])
             .map((e) => '$e')
             .toList(),
+        createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
       ));
+      //
 
       if (data['verified'] == true) {
         _verified.add(doc.id);
@@ -405,7 +411,8 @@ class ClinicStore {
       if (specialty != null && d.specialty != specialty) return false;
       if (q.isNotEmpty &&
           !d.name.toLowerCase().contains(q) &&
-          !d.specialty.toLowerCase().contains(q)) {
+          !d.specialty.toLowerCase().contains(q) &&
+          !d.chamberAddress.toLowerCase().contains(q)) {
         return false;
       }
       if (availableOnly && !hasAvailability(d.id)) return false;

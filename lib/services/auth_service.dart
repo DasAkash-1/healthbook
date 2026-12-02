@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/app_models.dart';
 import '../models/medical_history.dart';
+import '../utils/formatters.dart';
 import 'clinic_store.dart';
 import 'clinical_sync_service.dart';
 import 'location_store.dart';
@@ -239,10 +240,15 @@ class FakeAuthService implements AuthService {
       }
     }
 
+    ////
+    // new doctor er name e auto "Dr." prefix add kore
+    //
+    final savedName = role == UserRole.doctor ? formatDoctorName(profile.name) : profile.name.trim();
+    //
     final user = AppUser(
       id: key,
       email: key,
-      name: profile.name,
+      name: savedName,
       role: role,
       phone: profile.phone,
       dateOfBirth: profile.dateOfBirth,
@@ -269,7 +275,7 @@ class FakeAuthService implements AuthService {
     if (role == UserRole.doctor) {
       clinicStore.addDoctor(Doctor(
         id: key,
-        name: profile.name,
+        name: savedName,
         specialty: profile.specialty!,
         licenseNumber: profile.licenseNumber!.trim(),
         chamberAddress: profile.chamberAddress ?? 'Main Chamber, Sylhet',
@@ -283,6 +289,7 @@ class FakeAuthService implements AuthService {
         homeAddress: profile.homeAddress ?? '',
         dateOfBirth: profile.dateOfBirth,
         phone: profile.phone,
+        createdAt: DateTime.now(),
       ));
     }
   }
@@ -355,8 +362,11 @@ class FakeAuthService implements AuthService {
     final account = _accounts[key];
     if (account == null) throw AuthException('Account not found.');
 
+    final savedName = account.user.role == UserRole.doctor
+        ? formatDoctorName(profile.name)
+        : profile.name.trim();
     final updatedUser = account.user.copyWith(
-      name: profile.name,
+      name: savedName,
       phone: profile.phone,
       dateOfBirth: profile.dateOfBirth,
       profilePhotoPath: profile.profilePhotoPath ?? account.user.profilePhotoPath,
@@ -390,11 +400,11 @@ class FakeAuthService implements AuthService {
         (existing ??
                 Doctor(
                   id: key,
-                  name: profile.name,
+                  name: savedName,
                   specialty: profile.specialty ?? 'General Practice',
                 ))
             .copyWith(
-          name: profile.name,
+          name: savedName,
           specialty: profile.specialty,
           licenseNumber: profile.licenseNumber,
           chamberAddress: profile.chamberAddress,
@@ -468,12 +478,17 @@ class FirebaseAuthService implements AuthService {
     try {
       final uid = cred.user!.uid;
       final batch = _db.batch();
+      ////
+      // new doctor register hole name e auto "Dr." prefix + createdAt timestamp save kore
+      //
+      final savedName = role == UserRole.doctor ? formatDoctorName(profile.name) : profile.name.trim();
+      //
 
       batch.set(_db.collection('users').doc(uid), {
         'email': key,
         'emailVerified': true,
         'emailVerifiedAt': Timestamp.fromDate(DateTime.now()),
-        'name': profile.name,
+        'name': savedName,
         'role': role.name,
         'phone': profile.phone,
         'dateOfBirth': Timestamp.fromDate(profile.dateOfBirth),
@@ -507,7 +522,8 @@ class FirebaseAuthService implements AuthService {
 
       if (role == UserRole.doctor) {
         batch.set(_db.collection('doctors').doc(uid), {
-          'name': profile.name,
+          'name': savedName,
+          'createdAt': FieldValue.serverTimestamp(),
           'specialty': profile.specialty,
           'licenseNumber': profile.licenseNumber?.trim(),
           'profilePhotoPath': profile.profilePhotoPath ?? '',
@@ -684,8 +700,10 @@ class FirebaseAuthService implements AuthService {
           ? UserRole.doctor
           : UserRole.patient;
 
+      final savedName = role == UserRole.doctor ? formatDoctorName(profile.name) : profile.name.trim();
+
       await docRef.set({
-        'name': profile.name,
+        'name': savedName,
         'phone': profile.phone,
         'dateOfBirth': Timestamp.fromDate(profile.dateOfBirth),
         if (profile.profilePhotoPath != null)
@@ -703,7 +721,7 @@ class FirebaseAuthService implements AuthService {
 
       if (role == UserRole.doctor) {
         await _db.collection('doctors').doc(uid).set({
-          'name': profile.name,
+          'name': savedName,
           if (profile.specialty != null) 'specialty': profile.specialty,
           if (profile.licenseNumber != null)
             'licenseNumber': profile.licenseNumber?.trim(),
@@ -727,7 +745,7 @@ class FirebaseAuthService implements AuthService {
         final existing = clinicStore.doctorById(uid);
         if (existing != null) {
           clinicStore.addDoctor(existing.copyWith(
-            name: profile.name,
+            name: savedName,
             specialty: profile.specialty,
             licenseNumber: profile.licenseNumber,
             profilePhotoPath: profile.profilePhotoPath,
@@ -745,9 +763,9 @@ class FirebaseAuthService implements AuthService {
       }
 
       _current = (_current ??
-              AppUser(id: uid, email: email, name: profile.name, role: role))
+              AppUser(id: uid, email: email, name: savedName, role: role))
           .copyWith(
-        name: profile.name,
+        name: savedName,
         phone: profile.phone,
         dateOfBirth: profile.dateOfBirth,
         profilePhotoPath: profile.profilePhotoPath,
