@@ -60,7 +60,7 @@ const Color kOrangeOnDark = Color(0xFFFB923C);
 
 // Surfaces & Neutrals
 const Color kCanvas = Color(0xFFF5F6F8);
-const Color kWarmCanvas = Color(0xFFFFFFFF);
+const Color kWarmCanvas = Color(0xFFF3F5FA);
 const Color kCard = Color(0xFFFFFFFF);
 const Color kBorder = Color(0xFFE7EAF2);
 

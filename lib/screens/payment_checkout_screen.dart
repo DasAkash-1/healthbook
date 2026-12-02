@@ -243,7 +243,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                 ),
               ),
 
-              // 2. 4-Step Orange Progress Stepper (Booking -> Payment -> Verify -> Finish)
+              // 2. 4-Step Cobalt Progress Stepper (Booking -> Payment -> Verify -> Finish)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
                 child: _CheckoutStepper(currentStep: _step),
@@ -285,14 +285,22 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
               _PerforatedTicketCard(
                 top: Column(
                   children: [
+                    GlassSurface.tinted(
+                      tintColor: kPrimaryBlue,
+                      onDark: true,
+                      borderRadius: 16,
+                      blur: 12,
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                      child: const Text(
+                        'Appointment Holder',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Text(
                       widget.patientName.isEmpty ? 'Patient' : widget.patientName,
-                      style: AppTheme.display(fontSize: 19, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 3),
-                    const Text(
-                      'Patient (Appointment Holder)',
-                      style: TextStyle(fontSize: 12.5, color: kTextMuted),
+                      textAlign: TextAlign.center,
+                      style: AppTheme.display(fontSize: 21, fontWeight: FontWeight.w700, color: Colors.white),
                     ),
                   ],
                 ),
@@ -308,15 +316,16 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        StatusPill(label: badgeText, bg: kWarmCanvas, fg: kTextSub),
+                        StatusPill(label: badgeText, bg: kPrimaryBlueSoft, fg: kPrimaryBlue),
                       ],
                     ),
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       decoration: BoxDecoration(
-                        color: kWarmCanvas,
+                        color: kSkySoft,
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: kSky.withValues(alpha: 0.45)),
                       ),
                       child: Row(
                         children: [
@@ -365,7 +374,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        const Icon(CupertinoIcons.location, size: 15, color: kTextMuted),
+                        const Icon(CupertinoIcons.location_solid, size: 15, color: kPrimaryBlue),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -378,7 +387,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Icon(CupertinoIcons.tag, size: 15, color: kOrange),
+                        const Icon(CupertinoIcons.tag_fill, size: 15, color: kPrimaryBlue),
                         const SizedBox(width: 4),
                         Text(
                           formatBdt(_total),
@@ -419,7 +428,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               ],
                             ),
                           ),
-                          const Icon(CupertinoIcons.checkmark_seal_fill, size: 18, color: kOrange),
+                          const Icon(CupertinoIcons.checkmark_seal_fill, size: 18, color: kPrimaryBlue),
                         ],
                       ),
                       const Divider(height: 24, color: kBorder),
@@ -441,7 +450,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () => setState(() => _step = 1),
-              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
               child: const Text('Proceed to payment'),
             ),
           ),
@@ -468,17 +477,18 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   decoration: BoxDecoration(
-                    color: kCard,
+                    color: kPeachSoft,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: kBorder),
+                    border: Border.all(color: kPeach.withValues(alpha: 0.7)),
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: const BoxDecoration(color: kOrangeSoft, shape: BoxShape.circle),
-                        child: const Icon(CupertinoIcons.exclamationmark_circle, color: kOrange, size: 19),
+                      const PastelIconCircle(
+                        icon: CupertinoIcons.clock_fill,
+                        bg: kPeach,
+                        iconColor: kInkBlack,
+                        size: 34,
+                        iconSize: 17,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -512,16 +522,16 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                         duration: const Duration(milliseconds: 170),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: kCard,
+                          color: sel ? kPrimaryBlueSoft : kCard,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: sel ? kOrange : kBorder,
+                            color: sel ? kPrimaryBlue : kBorder,
                             width: sel ? 1.8 : 1.0,
                           ),
                           boxShadow: [
                             if (sel)
                               BoxShadow(
-                                color: kOrange.withValues(alpha: 0.14),
+                                color: kPrimaryBlue.withValues(alpha: 0.16),
                                 blurRadius: 14,
                                 offset: const Offset(0, 5),
                               ),
@@ -534,7 +544,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               child: Center(
                                 child: m.logoAsset != null
                                     ? Image.asset(m.logoAsset!, fit: BoxFit.contain)
-                                    : Icon(CupertinoIcons.creditcard_fill, color: sel ? kOrange : kInkBlack),
+                                    : Icon(CupertinoIcons.creditcard_fill, color: sel ? kPrimaryBlue : kInkBlack),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -545,7 +555,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                                color: sel ? kOrange : kTextSub,
+                                color: sel ? kPrimaryBlue : kTextSub,
                               ),
                             ),
                           ],
@@ -574,7 +584,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                               style: const TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w900,
-                                color: kOrange,
+                                color: kPrimaryBlue,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -689,7 +699,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: _goToOtpStep,
-              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
               child: Text('Continue to verify • ${formatBdt(_total)}'),
             ),
           ),
@@ -708,7 +718,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       key: const ValueKey('step_verify_otp'),
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
       children: [
-        // Compact orange-themed authorization strip showing method logo + amount
+        // Compact Cobalt-accented authorization strip showing method logo + amount
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -731,7 +741,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                   child: Image.asset(_method.logoAsset!, fit: BoxFit.contain),
                 )
               else
-                const Icon(CupertinoIcons.creditcard_fill, color: kOrange, size: 24),
+                const Icon(CupertinoIcons.creditcard_fill, color: kPrimaryBlue, size: 24),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -753,7 +763,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                 style: const TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w900,
-                  color: kOrange,
+                  color: kPrimaryBlue,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -770,7 +780,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Center(
-                  child: Icon(CupertinoIcons.shield_lefthalf_fill, color: kOrange, size: 36),
+                  child: PastelIconCircle(icon: CupertinoIcons.shield_lefthalf_fill, bg: kPrimaryBlueSoft, iconColor: kPrimaryBlue, size: 54, iconSize: 28),
                 ),
                 const SizedBox(height: 10),
                 const Text(
@@ -790,8 +800,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                   recipientName: widget.patientName,
                   purpose: 'payment',
                   actionSummary: summary,
-                  accentColor: kOrange,
-                  softBgColor: kOrangeSoft,
+                  accentColor: kPrimaryBlue,
+                  softBgColor: kPrimaryBlueSoft,
                   fieldFillColor: kWarmCanvas,
                   buttonLabel: 'Verify & Pay ${formatBdt(_total)}',
                   onVerified: _completeAfterOtp,
@@ -825,9 +835,12 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                   child: Container(
                     width: 82,
                     height: 82,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF39A949),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A),
                       shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: kMint.withValues(alpha: 0.75), blurRadius: 20, spreadRadius: 6),
+                      ],
                     ),
                     child: const Icon(CupertinoIcons.checkmark_alt, color: Colors.white, size: 46),
                   ),
@@ -879,7 +892,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
               context,
               PaymentCheckoutResult(receipt: rec, goHome: false),
             ),
-            style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+            style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
             child: const Text('View Appointment'),
           ),
           const SizedBox(height: 10),
@@ -917,7 +930,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             style: TextStyle(
               fontSize: bold ? 16 : 14,
               fontWeight: FontWeight.w800,
-              color: bold ? kOrange : kTextDark,
+              color: bold ? kPrimaryBlue : kTextDark,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -925,7 +938,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       );
 }
 
-// ---------------- 4-STEP ORANGE STEPPER ----------------
+// ---------------- 4-STEP COBALT STEPPER ----------------
 
 class _CheckoutStepper extends StatelessWidget {
   final int currentStep; // 0, 1, 2, 3
@@ -945,11 +958,15 @@ class _CheckoutStepper extends StatelessWidget {
             height: 24,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? kOrange : kCard,
+              color: done ? kPrimaryBlue : kCard,
               border: Border.all(
-                color: (done || active) ? kOrange : const Color(0xFFD6DAE3),
+                color: (done || active) ? kPrimaryBlue : const Color(0xFFD6DAE3),
                 width: active ? 4.5 : 2,
               ),
+              boxShadow: [
+                if (active)
+                  BoxShadow(color: kPrimaryBlue.withValues(alpha: 0.22), blurRadius: 8, spreadRadius: 2),
+              ],
             ),
             child: done
                 ? const Icon(CupertinoIcons.checkmark_alt, size: 14, color: Colors.white)
@@ -972,7 +989,7 @@ class _CheckoutStepper extends StatelessWidget {
           child: Container(
             height: 2,
             margin: const EdgeInsets.only(bottom: 22),
-            color: filled ? kOrange.withValues(alpha: 0.75) : const Color(0xFFE0E3EB),
+            color: filled ? kPrimaryBlue.withValues(alpha: 0.8) : const Color(0xFFDDE2EE),
           ),
         );
 
@@ -992,6 +1009,7 @@ class _CheckoutStepper extends StatelessWidget {
 
 // ---------------- PERFORATED TICKET CARD ----------------
 
+// Apple Wallet style boarding-pass card: Cobalt gradient header stub + crisp white ticket body
 class _PerforatedTicketCard extends StatelessWidget {
   final Widget top;
   final Widget bottom;
@@ -1002,57 +1020,87 @@ class _PerforatedTicketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: kCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: kBorder),
+        borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: kInkBlack.withValues(alpha: 0.03),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: kPrimaryBlue.withValues(alpha: 0.10),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-            child: top,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Container(
+          decoration: BoxDecoration(
+            color: kCard,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: kBorder),
           ),
-          SizedBox(
-            height: 22,
-            child: Row(
-              children: [
-                Container(
-                  width: 11,
-                  height: 22,
-                  decoration: const BoxDecoration(
-                    color: kWarmCanvas,
-                    borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
-                  ),
+          child: Column(
+            children: [
+              // Cobalt Blue top stub with subtle ambient orb
+              Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(gradient: AppTheme.electricBlueGradient),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned(
+                      right: -28,
+                      top: -34,
+                      child: Container(
+                        width: 110,
+                        height: 110,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                      child: top,
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: CustomPaint(
-                    size: const Size(double.infinity, 1),
-                    painter: _DashedLinePainter(),
-                  ),
+              ),
+              SizedBox(
+                height: 22,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 11,
+                      height: 22,
+                      decoration: const BoxDecoration(
+                        color: kWarmCanvas,
+                        borderRadius: BorderRadius.horizontal(right: Radius.circular(12)),
+                      ),
+                    ),
+                    Expanded(
+                      child: CustomPaint(
+                        size: const Size(double.infinity, 1),
+                        painter: _DashedLinePainter(),
+                      ),
+                    ),
+                    Container(
+                      width: 11,
+                      height: 22,
+                      decoration: const BoxDecoration(
+                        color: kWarmCanvas,
+                        borderRadius: BorderRadius.horizontal(left: Radius.circular(12)),
+                      ),
+                    ),
+                  ],
                 ),
-                Container(
-                  width: 11,
-                  height: 22,
-                  decoration: const BoxDecoration(
-                    color: kWarmCanvas,
-                    borderRadius: BorderRadius.horizontal(left: Radius.circular(12)),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                child: bottom,
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-            child: bottom,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1083,14 +1131,14 @@ class _ConfettiPainter extends CustomPainter {
     final cx = size.width / 2;
     final cy = size.height / 2;
     final dots = [
-      (Offset(cx - 56, cy - 30), kOrange, 4.5),
-      (Offset(cx + 58, cy - 26), const Color(0xFFDC2626), 5.0),
-      (Offset(cx - 64, cy + 16), const Color(0xFF39A949), 3.8),
-      (Offset(cx + 62, cy + 20), kOrange, 3.8),
-      (Offset(cx - 26, cy - 52), const Color(0xFFCBD5E1), 3.5),
+      (Offset(cx - 56, cy - 30), kPrimaryBlue, 4.5),
+      (Offset(cx + 58, cy - 26), kLavenderAccent, 5.0),
+      (Offset(cx - 64, cy + 16), kMintText, 4.0),
+      (Offset(cx + 62, cy + 20), kPeach, 4.5),
+      (Offset(cx - 26, cy - 52), kSky, 4.0),
       (Offset(cx + 28, cy - 48), kPrimaryBlue, 3.5),
-      (Offset(cx + 46, cy + 44), const Color(0xFFCBD5E1), 3.2),
-      (Offset(cx - 42, cy + 42), kOrange.withValues(alpha: 0.6), 3.2),
+      (Offset(cx + 46, cy + 44), kMint, 4.2),
+      (Offset(cx - 42, cy + 42), kLavender, 3.8),
     ];
     for (final (pos, color, r) in dots) {
       canvas.drawCircle(pos, r, Paint()..color = color);

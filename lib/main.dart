@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,31 +15,26 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // demo mode e firebase fail holeo app jate smooth chole tai try-catch dilam
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } catch (e) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  } catch (_) {
     if (!kUseDemoMode) rethrow;
   }
   runApp(const MyApp());
 }
 
-// splash cholte cholte intro image gula age theke cache kore rakhchi
+// splash cholte cholte onboarding er 3 ta visual image + doctor/payment assets cache kore rakhe
 Future<void> _preloadIntroAssets(BuildContext context) async {
   const paths = [
-    'assets/img_1.png',
-    'assets/img_2.png',
-    'assets/img_3.png',
-    'assets/img_4.png',
+    'assets/img_onboard1.png',
+    'assets/img_onboard2.png',
+    'assets/img_onboard3.png',
     'assets/logo.png',
     'assets/doctors/doc_sarah.jpg',
     'assets/doctors/doc_karim.jpg',
     'assets/doctors/doc_nusrat.jpg',
-    'assets/doctors/doc_demo.jpg',
   ];
   await Future.wait([
-    for (final p in paths)
-      precacheImage(AssetImage(p), context, onError: (_, _) {}),
+    for (final p in paths) precacheImage(AssetImage(p), context, onError: (_, _) {}),
   ]);
 }
 
@@ -46,20 +42,15 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Healthbook',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: const SplashScreen(
-        nextScreen: IntroScreen(),
-        loadTask: _preloadIntroAssets,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Healthbook',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        home: const SplashScreen(nextScreen: IntroScreen(), loadTask: _preloadIntroAssets),
+      );
 }
 
-// Minimalist light mode onboarding screen
+// Clean 3-screen onboarding using pre-rendered static visuals (no top logo, spacious iOS feel)
 class IntroScreen extends StatefulWidget {
   const IntroScreen({super.key});
 
@@ -73,32 +64,22 @@ class _IntroScreenState extends State<IntroScreen> {
 
   static const _slides = [
     (
-      tag: 'YOUR HEALTH HUB',
-      title: 'Book your Doctor',
-      highlight: 'anytime.',
-      desc: 'Find verified specialists, pick 20-minute slots, and manage visits effortlessly.',
-      image: 'assets/img_1.png',
+      image: 'assets/img_onboard1.png',
+      title: 'Find verified\ndoctors nearby.',
+      subtitle: 'Locate trusted specialists and pick your consultation slot with ease.',
+      cta: 'Continue',
     ),
     (
-      tag: 'INSTANT CHECKOUT',
-      title: 'Pay securely with',
-      highlight: 'bKash & Card.',
-      desc: 'Digital receipts with automatic refunds if an appointment is cancelled.',
-      image: 'assets/img_2.png',
+      image: 'assets/img_onboard2.png',
+      title: 'Prescriptions & labs,\nin one place.',
+      subtitle: 'Receive digital prescriptions and secure lab results instantly.',
+      cta: 'Continue',
     ),
     (
-      tag: 'SMART RECORDS',
-      title: 'Track Prescriptions',
-      highlight: '& Lab Tests.',
-      desc: 'Dose reminders, checkup reports, BMI tools, and emergency medical card in one place.',
-      image: 'assets/img_3.png',
-    ),
-    (
-      tag: 'VERIFIED ACCESS',
-      title: 'Ready to Start',
-      highlight: 'with Email OTP?',
-      desc: 'Create your patient or doctor account securely in under a minute.',
-      image: 'assets/img_4.png',
+      image: 'assets/img_onboard3.png',
+      title: 'Book & pay\nin seconds.',
+      subtitle: 'Zero hassle, multiple secure payment methods with instant confirmation.',
+      cta: 'Get Started',
     ),
   ];
 
@@ -110,141 +91,114 @@ class _IntroScreenState extends State<IntroScreen> {
 
   void _next() {
     if (_idx < _slides.length - 1) {
-      _pageCtrl.nextPage(
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
-      );
+      _pageCtrl.nextPage(duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
     } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const RegisterScreen()),
-      );
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const RegisterScreen()));
     }
   }
 
   // IntroScreen stack e na rekhe direct LoginScreen e replace kore
-  void _openLogin() {
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
+  void _openLogin() =>
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
 
   @override
   Widget build(BuildContext context) {
     final isLast = _idx == _slides.length - 1;
+    final s = _slides[_idx];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: kCanvas,
+        systemNavigationBarColor: kCard,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: kCanvas,
+        backgroundColor: kCard,
         body: SafeArea(
           child: Column(
             children: [
-              // 1. Top Bar: Logo & Skip
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 16, 4),
-                child: Row(
-                  children: [
-                    const Logo(height: 28),
-                    const Spacer(),
-                    if (!isLast)
-                      TextButton(
-                        onPressed: () => _pageCtrl.animateToPage(
-                          _slides.length - 1,
-                          duration: const Duration(milliseconds: 400),
-                          curve: Curves.easeOutCubic,
-                        ),
-                        child: const Text(
-                          'Skip',
-                          style: TextStyle(
-                            color: kTextSub,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+              // minimal top bar — logo chara sudhu subtle Skip button
+              SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (!isLast)
+                        TextButton(
+                          onPressed: () => _pageCtrl.animateToPage(
+                            _slides.length - 1,
+                            duration: const Duration(milliseconds: 380),
+                            curve: Curves.easeOutCubic,
                           ),
+                          child: const Text('Skip', style: TextStyle(color: kTextSub, fontSize: 14, fontWeight: FontWeight.w600)),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
-              // 2 & 3. Hero Illustration & Typography area
+              // 3 static hero visual slides + copy
               Expanded(
                 child: PageView.builder(
                   controller: _pageCtrl,
                   itemCount: _slides.length,
                   onPageChanged: (i) => setState(() => _idx = i),
-                  itemBuilder: (_, i) => IntroComponent(
-                    title: _slides[i].title,
-                    highlight: _slides[i].highlight,
-                    description: _slides[i].desc,
+                  itemBuilder: (_, i) => _OnboardSlide(
                     imagePath: _slides[i].image,
+                    title: _slides[i].title,
+                    subtitle: _slides[i].subtitle,
                   ),
                 ),
               ),
 
-              // 4 & 5. Numbered step indicators, circular CTA button & login link
+              // pill dots + primary CTA + Log in link
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                padding: const EdgeInsets.fromLTRB(24, 6, 24, 14),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Numbered Page Indicator
-                    NumberedPageIndicator(
+                    _PillDots(
                       count: _slides.length,
-                      currentIndex: _idx,
-                      onPageSelected: (page) => _pageCtrl.animateToPage(
-                        page,
-                        duration: const Duration(milliseconds: 380),
-                        curve: Curves.easeOutCubic,
-                      ),
+                      active: _idx,
+                      onSelect: (i) => _pageCtrl.animateToPage(i, duration: const Duration(milliseconds: 340), curve: Curves.easeOutCubic),
                     ),
-                    const SizedBox(height: 20),
-
-                    // Circular Next Button
-                    GestureDetector(
-                      onTap: _next,
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: kPrimaryBlue,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: kPrimaryBlue.withValues(alpha: 0.35),
-                              blurRadius: 14,
-                              offset: const Offset(0, 4),
-                            ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _next,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isLast ? kPrimaryBlue : kInkBlack,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 54),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(s.cta, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                            if (!isLast) ...[
+                              const SizedBox(width: 8),
+                              const Icon(CupertinoIcons.arrow_right, size: 17),
+                            ],
                           ],
                         ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Colors.white,
-                            size: 24,
-                          ),
-                        ),
                       ),
                     ),
-
-                    const SizedBox(height: 8),
-
-                    // Log in text button
+                    const SizedBox(height: 4),
                     TextButton(
                       onPressed: _openLogin,
-                      child: const Text(
-                        'Already have an account? Log in',
-                        style: TextStyle(
-                          color: kTextSub,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
+                      child: const Text.rich(
+                        TextSpan(
+                          text: 'Already have an account? ',
+                          style: TextStyle(color: kTextSub, fontSize: 13.5, fontWeight: FontWeight.w500),
+                          children: [
+                            TextSpan(text: 'Log in', style: TextStyle(color: kTextDark, fontWeight: FontWeight.w700)),
+                          ],
                         ),
                       ),
                     ),
@@ -259,134 +213,83 @@ class _IntroScreenState extends State<IntroScreen> {
   }
 }
 
-class IntroComponent extends StatelessWidget {
-  final String title;
-  final String highlight;
-  final String description;
+class _OnboardSlide extends StatelessWidget {
   final String imagePath;
+  final String title;
+  final String subtitle;
 
-  const IntroComponent({
-    super.key,
-    required this.title,
-    required this.highlight,
-    required this.description,
-    required this.imagePath,
-  });
+  const _OnboardSlide({required this.imagePath, required this.title, required this.subtitle});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        // Hero Illustration directly on light background
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Image.asset(imagePath, fit: BoxFit.contain),
-          ),
-        ),
-        const SizedBox(height: 12),
-        // Headline
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            '$title\n$highlight',
-            textAlign: TextAlign.center,
-            style: AppTheme.display(
-              color: kTextDark,
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              height: 1.18,
-              letterSpacing: -0.6,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        // Subtitle
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Text(
-            description,
-            textAlign: TextAlign.center,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: kTextSub,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w400,
-              height: 1.45,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
-}
-
-class NumberedPageIndicator extends StatelessWidget {
-  final int count;
-  final int currentIndex;
-  final ValueChanged<int>? onPageSelected;
-
-  const NumberedPageIndicator({
-    super.key,
-    required this.count,
-    required this.currentIndex,
-    this.onPageSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: List.generate(count, (index) {
-        final isActive = index == currentIndex;
-        final size = isActive ? 28.0 : 22.0;
-        final borderColor = isActive
-            ? kInkBlack
-            : kTextMuted;
-        final textColor = isActive
-            ? kInkBlack
-            : kTextMuted;
-
-        return GestureDetector(
-          onTap: onPageSelected != null ? () => onPageSelected!(index) : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutCubic,
-            margin: const EdgeInsets.symmetric(horizontal: 5),
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: borderColor,
-                width: isActive ? 1.5 : 1.0,
-              ),
-              color: Colors.transparent,
-            ),
-            child: Center(
-              child: Text(
-                '${index + 1}',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: isActive ? 12 : 10,
-                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Image.asset(
+                  imagePath,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => const Icon(CupertinoIcons.heart_circle, size: 72, color: kPrimaryBlue),
                 ),
               ),
             ),
-          ),
-        );
-      }),
-    );
-  }
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: AppTheme.display(fontSize: 29, fontWeight: FontWeight.w700, color: kTextDark, height: 1.14, letterSpacing: -0.7),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: kTextSub, fontSize: 14, height: 1.44),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
 }
 
+class _PillDots extends StatelessWidget {
+  final int count;
+  final int active;
+  final ValueChanged<int> onSelect;
+
+  const _PillDots({required this.count, required this.active, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(count, (i) {
+          final sel = i == active;
+          return GestureDetector(
+            onTap: () => onSelect(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              width: sel ? 24 : 7,
+              height: 7,
+              decoration: BoxDecoration(color: sel ? kPrimaryBlue : kBorder, borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }),
+      );
+}
+
+// splash_screen.dart e use hoy tai export rakhlam
 class Logo extends StatelessWidget {
   final double height;
   const Logo({super.key, this.height = 40});
 
   @override
-  Widget build(BuildContext context) =>
-      Image.asset('assets/logo.png', height: height);
+  Widget build(BuildContext context) => Image.asset('assets/logo.png', height: height);
 }

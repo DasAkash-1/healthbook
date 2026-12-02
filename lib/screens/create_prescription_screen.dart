@@ -134,7 +134,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
             SectionHeader(
               title: 'Medications',
               actionLabel: '+ Add',
-              actionColor: kOrange,
+              actionColor: kPrimaryBlue,
               onAction: () => setState(() => _meds.add(_MedDraft())),
             ),
             const SizedBox(height: 8),
@@ -143,7 +143,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
             SectionHeader(
               title: 'Recommended Tests',
               actionLabel: '+ Add',
-              actionColor: kOrange,
+              actionColor: kPrimaryBlue,
               onAction: () => setState(() => _tests.add(_TestDraft())),
             ),
             const SizedBox(height: 8),
@@ -151,7 +151,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
             const SizedBox(height: 22),
             ElevatedButton(
               onPressed: _submit,
-              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
               child: const Text('Submit Prescription'),
             ),
           ],
@@ -171,7 +171,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
             children: [
               Row(
                 children: [
-                  Text('Medicine #${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: kOrange)),
+                  Text('Medicine #${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: kLavenderText)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(CupertinoIcons.trash, color: kTextDanger, size: 19),
@@ -215,7 +215,7 @@ class _CreatePrescriptionScreenState extends State<CreatePrescriptionScreen> {
             children: [
               Row(
                 children: [
-                  Text('Test #${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: kOrange)),
+                  Text('Test #${i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: kLavenderText)),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(CupertinoIcons.trash, color: kTextDanger, size: 19),

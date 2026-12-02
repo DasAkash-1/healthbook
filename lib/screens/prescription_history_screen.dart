@@ -28,13 +28,13 @@ class PrescriptionHistoryScreen extends StatelessWidget {
       backgroundColor: kWarmCanvas,
       appBar: AppBar(title: const Text('Prescription History')),
       body: error != null
-          ? EmptyStateBox(icon: CupertinoIcons.lock_fill, title: 'Access restricted', subtitle: error, accentColor: kOrange)
+          ? EmptyStateBox(icon: CupertinoIcons.lock_fill, title: 'Access restricted', subtitle: error, accentColor: kPrimaryBlue)
           : versions.isEmpty
               ? const EmptyStateBox(
                   icon: CupertinoIcons.clock,
                   title: 'No changes yet',
                   subtitle: 'Doctor edits to your prescription will appear here.',
-                  accentColor: kOrange,
+                  accentColor: kPrimaryBlue,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(20),
@@ -50,7 +50,7 @@ class PrescriptionHistoryScreen extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                StatusPill(label: 'v${v.number}', bg: kOrangeSoft, fg: kOrange),
+                                StatusPill(label: 'v${v.number}', bg: kLavenderSoft, fg: kLavenderText),
                                 const SizedBox(width: 8),
                                 Text(formatDateTime(v.at), style: const TextStyle(fontSize: 12.5, color: kTextMuted)),
                               ],

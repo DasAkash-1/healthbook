@@ -92,7 +92,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                   children: [
                     for (int f = 1; f <= 4; f++)
                       ChoiceChip(
-                        selectedColor: kOrange,
+                        selectedColor: kPrimaryBlue,
                         label: Text('${f}x/day', style: TextStyle(color: freq == f ? Colors.white : kTextDark)),
                         selected: freq == f,
                         onSelected: (_) {
@@ -137,7 +137,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
             ),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
               onPressed: () {
                 try {
                   reminderScheduleStore.setTimesFor(freq, draft);
@@ -276,7 +276,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
         children: [
           Text(
             'Dose due at ${_clockText(open.time)}',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kOrange),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kPeachText),
           ),
           const SizedBox(height: 8),
           Row(
@@ -292,7 +292,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               Expanded(
                 child: ElevatedButton(
                   onPressed: () => _confirmDose(m, open, taken: true),
-                  style: ElevatedButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 44)),
+                  style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue, minimumSize: const Size(0, 44)),
                   child: const Text('Taken'),
                 ),
               ),
@@ -444,7 +444,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                   builder: (_) => CreatePrescriptionScreen(patientId: widget.patientId, doctorId: _viewerId),
                 ),
               ).then((_) => _refresh()),
-              backgroundColor: kOrange,
+              backgroundColor: kPrimaryBlue,
               foregroundColor: Colors.white,
               icon: const Icon(CupertinoIcons.add),
               label: const Text('New Prescription'),
@@ -455,7 +455,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
               icon: CupertinoIcons.lock_fill,
               title: 'Access restricted',
               subtitle: 'This prescription is not shared with you.',
-              accentColor: kOrange,
+              accentColor: kPrimaryBlue,
             )
           : ListView(
               padding: const EdgeInsets.all(20),
@@ -466,7 +466,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                       padding: const EdgeInsets.all(16),
                       child: Row(
                         children: [
-                          const Icon(CupertinoIcons.doc_fill, color: kOrange, size: 26),
+                          const Icon(CupertinoIcons.doc_fill, color: kLavenderText, size: 26),
                           const SizedBox(width: 12),
                           const Expanded(
                             child: Column(
@@ -480,7 +480,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                           ElevatedButton(
                             onPressed: _uploadExternal,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: kOrange,
+                              backgroundColor: kPrimaryBlue,
                               minimumSize: const Size(0, 40),
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                             ),
@@ -500,7 +500,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Card(
                         child: ListTile(
-                          leading: const Icon(CupertinoIcons.doc_text_fill, color: kOrange, size: 22),
+                          leading: const Icon(CupertinoIcons.doc_text_fill, color: kLavenderText, size: 22),
                           title: Text(r.externalFileName ?? 'Prescription PDF',
                               style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text('Uploaded ${formatDateTime(r.date)}',
@@ -543,7 +543,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                     subtitle: isPatient
                         ? 'Your doctor can prescribe medicines after you grant them access.'
                         : 'Tap "New Prescription" below to add medicines or tests.',
-                    accentColor: kOrange,
+                    accentColor: kPrimaryBlue,
                   )
                 else
                   for (final e in entries) _medCard(e),
@@ -569,7 +569,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                     child: Text('${m.name} ${m.dose}',
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   ),
-                  StatusPill(label: '${m.remainingDoses} left', bg: kOrangeSoft, fg: kOrange),
+                  StatusPill(label: '${m.remainingDoses} left', bg: kLavenderSoft, fg: kLavenderText),
                 ],
               ),
               const SizedBox(height: 4),
@@ -605,7 +605,7 @@ class _PrescriptionsScreenState extends State<PrescriptionsScreen> {
                               ),
                             ),
                           ).then((_) => _refresh()),
-                          style: ElevatedButton.styleFrom(backgroundColor: kOrange, minimumSize: const Size(0, 40)),
+                          style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue, minimumSize: const Size(0, 40)),
                           child: const Text('Edit'),
                         ),
                       ]

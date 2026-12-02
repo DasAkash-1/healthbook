@@ -96,7 +96,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
               icon: CupertinoIcons.lock_fill,
               title: 'Access restricted',
               subtitle: 'You do not have permission to view these test results.',
-              accentColor: kOrange,
+              accentColor: kPrimaryBlue,
             )
           : tests.isEmpty
               ? EmptyStateBox(
@@ -105,7 +105,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
                   subtitle: isPatient
                       ? 'Diagnostic tests recommended by your doctor will appear here.'
                       : 'No tests recommended for this patient yet.',
-                  accentColor: kOrange,
+                  accentColor: kPrimaryBlue,
                 )
               : ListView(
                   padding: const EdgeInsets.all(20),
@@ -202,7 +202,7 @@ class _TestResultsScreenState extends State<TestResultsScreen> {
                     ElevatedButton.icon(
                       onPressed: () => _uploadResult(test),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: kOrange,
+                        backgroundColor: kPrimaryBlue,
                         minimumSize: const Size(0, 42),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),

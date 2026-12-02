@@ -133,7 +133,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
                     const SizedBox(height: 18),
                     ElevatedButton(
                       onPressed: _save,
-                      style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+                      style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
                       child: Text(isEdit ? 'Save Changes' : 'Add Medication'),
                     ),
                   ],

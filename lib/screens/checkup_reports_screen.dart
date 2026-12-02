@@ -65,7 +65,7 @@ class _CheckupReportsScreenState extends State<CheckupReportsScreen> {
       floatingActionButton: canCreate
           ? FloatingActionButton.extended(
               onPressed: _openCreateSheet,
-              backgroundColor: kOrange,
+              backgroundColor: kPrimaryBlue,
               foregroundColor: Colors.white,
               icon: const Icon(CupertinoIcons.add),
               label: const Text('New Report'),
@@ -76,7 +76,7 @@ class _CheckupReportsScreenState extends State<CheckupReportsScreen> {
               icon: CupertinoIcons.lock_fill,
               title: 'Reports not shared',
               subtitle: 'Checkup reports are not shared with you.',
-              accentColor: kOrange,
+              accentColor: kPrimaryBlue,
             )
           : reports.isEmpty
               ? EmptyStateBox(
@@ -85,7 +85,7 @@ class _CheckupReportsScreenState extends State<CheckupReportsScreen> {
                   subtitle: canCreate
                       ? 'Tap "New Report" to record diagnosis and vitals.'
                       : 'Doctor checkup summaries will appear here after your visit.',
-                  accentColor: kOrange,
+                  accentColor: kPrimaryBlue,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(20),
@@ -121,7 +121,7 @@ class _CheckupReportsScreenState extends State<CheckupReportsScreen> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final v in vitals) StatusPill(label: v, bg: kOrangeSoft, fg: kOrange),
+                  for (final v in vitals) StatusPill(label: v, bg: kMintSoft, fg: kMintText),
                 ],
               ),
             ],

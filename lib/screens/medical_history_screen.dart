@@ -83,7 +83,7 @@ class _MedicalHistoryScreenState extends State<MedicalHistoryScreen> {
       backgroundColor: kWarmCanvas,
       appBar: AppBar(title: const Text('Medical History')),
       body: _error != null
-          ? EmptyStateBox(icon: CupertinoIcons.lock_fill, title: 'Access restricted', subtitle: _error!, accentColor: kOrange)
+          ? EmptyStateBox(icon: CupertinoIcons.lock_fill, title: 'Access restricted', subtitle: _error!, accentColor: kPrimaryBlue)
           : SafeArea(
               child: ListView(
                 padding: const EdgeInsets.all(20),
@@ -105,7 +105,7 @@ class _MedicalHistoryScreenState extends State<MedicalHistoryScreen> {
                           if (_isPatient)
                             ElevatedButton(
                               onPressed: _save,
-                              style: ElevatedButton.styleFrom(backgroundColor: kOrange),
+                              style: ElevatedButton.styleFrom(backgroundColor: kPrimaryBlue),
                               child: const Text('Save Changes'),
                             ),
                         ],
